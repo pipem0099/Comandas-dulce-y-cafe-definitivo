@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)" />
+    <!-- Color de arranque: el mismo de la pantalla de inicio de la app instalada, para que no haya destello -->
+    <style id="arranque">html,body{margin:0;background:#F5F5F7}@media (prefers-color-scheme:dark){html,body{background:#121316}}</style>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Comandas" />
+    <title>Comandas</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Hoja de impresión: solo existe para el papel/PDF; en pantalla está oculta -->
+    <div id="hoja-impresion"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
