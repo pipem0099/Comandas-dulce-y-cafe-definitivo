@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { styles } from "../estilos.js";
 import { IslaHost } from "./Isla.jsx";
 import { Hoja } from "./Hoja.jsx";
+import { mesaNombre } from "../utilidades.js";
 import { describirConflicto } from "../sinConexion/textos.js";
 import { conflictosSinConexion, descartarConflictoSinConexion, reintentarConflictoSinConexion } from "../firebase.js";
 
@@ -12,7 +13,7 @@ import { conflictosSinConexion, descartarConflictoSinConexion, reintentarConflic
  *  · volviendo: cuántos cambios se están enviando;
  *  · choques: cambios que no se pudieron aplicar porque otro dispositivo tocó lo mismo (se revisan aquí).
  */
-export function BannerConexion({ conexion, esAdmin }) {
+export function BannerConexion({ conexion, esAdmin, cuentas, mesas }) {
   const [abierto, setAbierto] = useState(false);
   const [, refrescar] = useState(0);
   const lista = abierto ? conflictosSinConexion() : [];
@@ -28,14 +29,22 @@ export function BannerConexion({ conexion, esAdmin }) {
               {lista.length === 0 && <div style={{ fontSize: 14, color: "var(--c-5c5648-t)" }}>Ya no hay cambios por revisar.</div>}
               <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: "50vh", overflowY: "auto" }}>
                 {lista.map((cf) => {
-                  const d = describirConflicto(cf);
+                  const d = describirConflicto(cf, { cuentas, nombreMesa: (m) => mesaNombre(mesas, m) });
                   return (
                     <div key={cf.id} style={{ padding: 12, borderRadius: 12, border: "1px solid var(--btn2-line)", background: "var(--btn2-bg)" }}>
                       <div style={{ fontSize: 14.5, fontWeight: 600, color: "var(--c-242019-t)" }}>{d.titulo}</div>
                       <div style={{ fontSize: 13, color: "var(--c-5c5648-t)", lineHeight: 1.5, marginTop: 4 }}>{d.detalle}</div>
+                      {d.hecho.length > 0 && (
+                        <div style={{ marginTop: 8, fontSize: 13, color: "var(--c-242019-t)", lineHeight: 1.5 }}>
+                          <b>Lo que se hizo aquí:</b>
+                          {d.hecho.map((h, i) => <div key={i}>• {h}</div>)}
+                        </div>
+                      )}
+                      {d.ahora && <div style={{ marginTop: 6, fontSize: 13, color: "var(--c-242019-t)", lineHeight: 1.5 }}><b>Ahora:</b> {d.ahora}</div>}
+                      <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: "var(--c-fffdf8-b)", border: "1px solid var(--c-b98a2e-t)", fontSize: 13, lineHeight: 1.5, color: "var(--c-242019-t)" }}><b>Qué hacer:</b> {d.consejo}</div>
                       {esAdmin && (
                         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                          <button style={{ ...styles.btnRestringido, minHeight: 40, justifyContent: "center", flex: 1, fontSize: 13 }} onClick={async () => { await reintentarConflictoSinConexion(cf.id); refrescar((n) => n + 1); }}>Reintentar</button>
+                          <button style={{ ...styles.btnRestringido, minHeight: 40, justifyContent: "center", flex: 1, fontSize: 13 }} onClick={async () => { await reintentarConflictoSinConexion(cf.id); refrescar((n) => n + 1); }}>Reintentar (puede duplicar)</button>
                           <button style={{ ...styles.btnRestringido, minHeight: 40, justifyContent: "center", flex: 1, fontSize: 13 }} onClick={async () => { await descartarConflictoSinConexion(cf.id); refrescar((n) => n + 1); }}>Descartar</button>
                         </div>
                       )}
