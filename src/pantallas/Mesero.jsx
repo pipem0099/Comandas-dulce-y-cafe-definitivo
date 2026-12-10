@@ -4,10 +4,10 @@ import { avisar } from "../avisos.jsx";
 import { actualizarCuenta, registrarAuditoria } from "../firebase.js";
 import { parcharCuenta, avisarFalloGuardado } from "../cuentasOps.js";
 import { idCuentaNueva } from "../cobros.js";
-import { orderTotal } from "../dinero.js";
+import { orderTotal, pagosDe } from "../dinero.js";
 import { vibrar } from "../theme.js";
 import { getUmbrales, useAhora } from "../tiempos.js";
-import { estacionDeLinea, claveLinea, precioUnitario, modsTexto, itemNombre, tieneOpciones, estacionDe, consumoDeItems, difConsumo, negar, faltaStock, TIPO_META, esExterna, etiquetaExterna, uid, money, pedidoEditable, MENSAJE_PEDIDO_LISTO } from "../logica.js";
+import { estacionDeLinea, claveLinea, precioUnitario, costoUnitario, modsTexto, itemNombre, tieneOpciones, estacionDe, consumoDeItems, difConsumo, negar, faltaStock, TIPO_META, esExterna, etiquetaExterna, uid, money, pedidoEditable, MENSAJE_PEDIDO_LISTO } from "../logica.js";
 import { ModalOpciones, NuevoPedidoExterno } from "../extras.jsx";
 import { mostrarNotificacionSistema, playBeep, leerSonido, leerAvisosMesero } from "../avisos.js";
 import { AvisoActivarNotificaciones, Chevron, Segmentado } from "../componentes/Comunes.jsx";
@@ -67,7 +67,7 @@ function analizarCambios(antes, despues) {
   return { textos, detalle, items: despues.map((it) => (marcas.has(it.id) ? { ...it, cambioDe: marcas.get(it.id) } : it)) };
 }
 
-export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual, config, mesas, persistMesas, saveOrder, saveOrdersMap, saveCuenta, persistMenu, persistConfig, insumos, ajustarInventario }) {
+export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuentas, usuarioActual, config, mesas, persistMesas, saveOrder, saveOrdersMap, saveCuenta, persistMenu, persistConfig, insumos, ajustarInventario }) {
   // Editar el menú, precios y mesas queda reservado al administrador — un
   // mesero normal no debería poder cambiar precios ni borrar productos.
   const meseroActual = usuarioActual.nombre;
@@ -216,6 +216,10 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
   const resetDraft = () => { setDestinoEstado((d) => (d.porLinea && Object.keys(d.porLinea).length ? { ...d, porLinea: {} } : d)); setNotaAbierta(false); setMesasJuntas([]); setDraft({}); setNote(""); setEditingOrderId(null); setNotingItemId(null); };
   const enterMesa = (n) => { resetDraft(); setActiveCat(null); setSearch(""); setConfirmCancelId(null); setMesaAction(null); setSelectedMesa(n); };
   const exitMesa = () => { resetDraft(); setActiveCat(null); setSearch(""); setMesaAction(null); setSelectedMesa(null); };
+  // Tocar "Mesero" en el menú (estando ya en Mesero) vuelve a la lista de mesas
+  const salirMesaRef = useRef(exitMesa);
+  salirMesaRef.current = exitMesa;
+  useEffect(() => { if (volverAMesas) salirMesaRef.current(); }, [volverAMesas]);
 
   const agregarConOpciones = (item, mods, qty, nota) => {
     const key = claveLinea(item.id, mods);
@@ -365,7 +369,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
   const imprimirAjustePedido = (pedido, ajuste) => { if (ajuste && imprimeAlEnviar(impresora.config())) imprimirConAviso(() => servicioComandas.imprimirAjuste(pedido, ajuste, { ...contextoComanda(pedido, orders), ajuste }), "No se pudo imprimir el ajuste"); };
   const reimprimirComanda = (pedido) => imprimirConAviso(() => servicioComandas.reimprimir(pedido, contextoComanda(pedido, orders)), "No se pudo reimprimir la comanda");
 
-  const construirItem = (m, mods = [], qty, nota = "", heredar = null) => ({ id: claveLinea(m.id, mods), baseId: m.id, name: m.name, price: precioUnitario(m, mods), cost: m.cost || 0, qty, nota, mods, ...destinoDeLinea(m, claveLinea(m.id, mods), selectedMesa, heredar) });
+  const construirItem = (m, mods = [], qty, nota = "", heredar = null) => ({ id: claveLinea(m.id, mods), baseId: m.id, name: m.name, price: precioUnitario(m, mods), cost: costoUnitario(m, mods), qty, nota, mods, ...destinoDeLinea(m, claveLinea(m.id, mods), selectedMesa, heredar) });
 
   // Acciones rápidas sobre UN producto de un pedido: quitar 1, quitar el producto o cambiarlo por otro.
   // Lo ya servido nunca se toca. Queda un aviso con "Deshacer" por si fue un toque equivocado.
@@ -441,7 +445,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
           // lo que suman las opciones) — así una venta vieja no cambia si luego editas el menú.
           // al editar, lo que ya estaba conserva su destino original; lo nuevo usa el destino elegido
           const previo = editingOrderId ? ((orders.find((x) => x.id === editingOrderId) || {}).items || []).find((x) => x.id === key) : null;
-          return { id: key, baseId, name: m.name, price: precioUnitario(m, mods), cost: m.cost || 0, qty: e.qty, nota: (e.nota || "").trim(), mods, ...destinoDeLinea(m, key, mesaNum, previo) };
+          return { id: key, baseId, name: m.name, price: precioUnitario(m, mods), cost: costoUnitario(m, mods), qty: e.qty, nota: (e.nota || "").trim(), mods, ...destinoDeLinea(m, key, mesaNum, previo) };
         })
         .filter(Boolean);
       if (items.length === 0) { resetDraft(); return; }
@@ -525,12 +529,18 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
   };
 
   const unirCon = async (cuentaOrigen, cuentaDestino) => {
+    // Los pagos ya registrados no se mueven de una cuenta a otra: si hay alguno, primero se termina de cobrar esa cuenta.
+    if (pagosDe(cuentaOrigen).length > 0 || pagosDe(cuentaDestino).length > 0) {
+      avisar({ texto: "No se pueden juntar estas cuentas", detalle: "Una de las dos ya tiene pagos registrados. Termina de cobrarla en Caja y luego júntalas.", tipo: "error", duracion: 9000 });
+      return;
+    }
     const afectadas = cuentaOrders(orders, cuentaOrigen.id);
     const patch = {};
     afectadas.forEach((o) => { patch[o.id] = { ...o, cuentaId: cuentaDestino.id, mesa: cuentaDestino.mesa }; });
     if (Object.keys(patch).length > 0) await saveOrdersMap(patch);
-    const extrasOrigen = cuentaOrigen.mesasExtra || [];
-    if (extrasOrigen.length) await parcharCuenta(cuentaDestino.id, (c) => ({ ...c, mesasExtra: [...(c.mesasExtra || []), ...extrasOrigen] }));
+    // La mesa de la cuenta que se une (y las que ya tenía juntas) quedan pegadas a la cuenta destino: siguen ocupadas, en una sola cuenta.
+    const mesasQueSeSuman = [cuentaOrigen.mesa, ...(cuentaOrigen.mesasExtra || [])].filter((m) => !cuentaCubre(cuentaDestino, m));
+    if (mesasQueSeSuman.length) await parcharCuenta(cuentaDestino.id, (c) => ({ ...c, mesasExtra: [...(c.mesasExtra || []), ...mesasQueSeSuman] }));
     await parcharCuenta(cuentaOrigen.id, { mesasExtra: [], estado: "fusionada", fusionadaEnId: cuentaDestino.id });
     setMesaAction(null);
     setSelectedMesa(cuentaDestino.mesa);
@@ -593,7 +603,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
           );
         })()}
         <div className="ancho" style={styles.subHeader}>
-          <button style={styles.backBtn} onClick={exitMesa}>← Mesas</button>
+          <div className="ms-espacio34" />
           <div style={styles.mesaTitleWrap}>
             <span style={styles.mesaEyebrow}>{TIPO_META[(cuenta && cuenta.tipo) || "mesa"].corto}</span>
             <span style={styles.mesaTitle}>{cuenta && esExterna(cuenta) && cuenta.cliente && cuenta.cliente.nombre ? cuenta.cliente.nombre : tituloMesas}</span>
@@ -663,7 +673,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
             </div>
             {mesasOcupadas(selectedMesa, cuenta).length > 0 && (
               <>
-                <div style={{ ...styles.closeConfirmText, marginTop: 6 }}>{cuenta ? "O fusionar con una cuenta ya abierta:" : "O sumarte a una cuenta ya abierta:"}</div>
+                <div style={{ ...styles.closeConfirmText, marginTop: 6 }}>{cuenta ? "Juntar con una mesa que ya tiene cuenta (las dos cuentas pasan a una sola):" : "O sumarte a una cuenta ya abierta:"}</div>
                 <div style={styles.mesaPickerRow}>
                   {mesasOcupadas(selectedMesa, cuenta).map((m) => (
                     <button key={m.id} style={styles.mesaPickerBtn} onClick={() => (cuenta ? unirCon(cuenta, cuentaAbiertaDe(m.id)) : (setMesaAction(null), setSelectedMesa(m.id)))}>{m.nombre}</button>
@@ -676,12 +686,13 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
         )}
 
         {esMesaNormal && idsMesas.length > 1 && (
-          <div className="ancho" style={styles.extInfo}>
-            <span style={styles.extInfoItem}><Users size={12} /> Mesas juntas:</span>
+          <div className="ancho" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 12px", borderRadius: 12, border: "1px solid var(--c-e4dfce-o)", background: "var(--c-fffdf8-b)" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "var(--c-5c5648-t)" }}><Users size={14} /> Mesas juntas</span>
             {idsMesas.slice(1).map((id) => (
-              <button key={id} style={{ ...styles.extInfoItem, background: "transparent", border: "1px solid var(--c-e4dfce-o)", borderRadius: 999, padding: "2px 9px", color: "inherit", cursor: "pointer", fontSize: 12.5 }} onClick={() => separarMesa(cuenta, id)} title="Separar esta mesa">
-                {mesaNombre(mesas, id)} ✕
-              </button>
+              <span key={id} style={{ display: "inline-flex", alignItems: "center", borderRadius: 999, border: "1px solid var(--c-e4dfce-o)", background: "var(--btn2-bg)", overflow: "hidden" }}>
+                <span style={{ padding: "0 4px 0 12px", fontSize: 13.5, fontWeight: 600, color: "var(--c-242019-t)" }}>{mesaNombre(mesas, id)}</span>
+                <button className="toque44" aria-label={`Separar ${mesaNombre(mesas, id)}`} title="Separar esta mesa" style={{ minWidth: 44, minHeight: 36, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "var(--c-8a8272-t)", cursor: "pointer" }} onClick={() => separarMesa(cuenta, id)}><X size={15} /></button>
+              </span>
             ))}
           </div>
         )}
@@ -692,13 +703,16 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
           const enCocinaU = activos.reduce((a, o) => a + o.items.reduce((x, it) => x + (it.qty - itemListos(o, it)), 0), 0);
           const listosU = activos.reduce((a, o) => a + porServir(o), 0);
           const totalCuenta = cuentaSubtotal(orders, cuenta.id);
+          const ext = esExterna(cuenta);
+          const vServir = ext ? "Entregar" : "Servir";
+          const vParaServir = ext ? "para entregar" : "para servir";
           return (
             <div className="ancho" style={styles.pedidosWrap}>
               <button style={styles.pedidosResumen} onClick={() => setVerPedidos((v) => !v)}>
                 <span style={styles.pedidosResumenTxt}>
                   {enCocinaU > 0 && <span className="ms-est ms-est-cocina">● {enCocinaU} en cocina</span>}
-                  {listosU > 0 && <span className="ms-est ms-est-listo">● {listosU} para servir</span>}
-                  {enCocinaU === 0 && listosU === 0 && <span className="ms-est ms-est-ok">✓ Todo servido</span>}
+                  {listosU > 0 && <span className="ms-est ms-est-listo">● {listosU} {vParaServir}</span>}
+                  {enCocinaU === 0 && listosU === 0 && <span className="ms-est ms-est-ok">✓ Todo {ext ? "entregado" : "servido"}</span>}
                 </span>
                 <span style={{ ...styles.pedidosResumenTotal, display: "inline-flex", alignItems: "center", gap: 6 }}>{money(totalCuenta)} <Chevron abierto={verPedidos} size={15} /></span>
               </button>
@@ -711,7 +725,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
                     if (o.estado === "servido") {
                       return (
                         <div key={o.id} style={styles.pedidoServidoRow}>
-                          <span className="ms-ok">✓</span> {o.items.reduce((a, i) => a + i.qty, 0)} ítems servidos · {money(orderTotal(o))}
+                          <span className="ms-ok">✓</span> {o.items.reduce((a, i) => a + i.qty, 0)} ítems {ext ? "entregados" : "servidos"} · {money(orderTotal(o))}
                           <span style={styles.miniTicketTime}>{timeLabel(o.ts)}</span>
                         </div>
                       );
@@ -724,23 +738,20 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
                             Ronda {numRonda} · {timeLabel(o.ts)} · {money(orderTotal(o))}
                             {o.editado && <span style={styles.editedTag}>editado</span>}
                           </span>
-                          {puedeModificar && (
+                          {puedeModificar && confirmCancelId !== o.id && (
                             <div style={styles.miniTicketActions}>
-                              {confirmCancelId === o.id ? (
-                                <>
-                                  <span style={styles.confirmText}>¿Cancelar?</span>
-                                  <button style={styles.confirmYes} onClick={() => cancelarPedido(o.id)}>Sí</button>
-                                  <button style={styles.confirmNo} onClick={() => setConfirmCancelId(null)}>No</button>
-                                </>
-                              ) : (
-                                <>
-                                  <button className="toque44" style={styles.iconBtn} onClick={() => startEdit(o)} title="Modificar"><Pencil size={13} /></button>
-                                  {!hayServidos && <button className="toque44" style={{ ...styles.iconBtn, color: "var(--c-c1442d-t)" }} onClick={() => setConfirmCancelId(o.id)} title="Cancelar"><Ban size={13} /></button>}
-                                </>
-                              )}
+                              <button className="toque44" style={styles.iconBtn} onClick={() => startEdit(o)} title="Modificar"><Pencil size={13} /></button>
+                              {!hayServidos && <button className="toque44" style={{ ...styles.iconBtn, color: "var(--c-c1442d-t)" }} onClick={() => setConfirmCancelId(o.id)} title="Cancelar"><Ban size={13} /></button>}
                             </div>
                           )}
                         </div>
+                        {confirmCancelId === o.id && (
+                          <div role="alertdialog" aria-label="Confirmar cancelar la ronda" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 10px", borderRadius: 10, border: "1px solid var(--c-c1442d-t)", background: "var(--btn2-bg)" }}>
+                            <span style={{ flex: "1 1 120px", fontSize: 13.5, fontWeight: 600, color: "var(--c-c1442d-t)" }}>¿Cancelar esta ronda?</span>
+                            <button className="toque44" style={styles.confirmYes} onClick={() => cancelarPedido(o.id)}>Sí, cancelar</button>
+                            <button className="toque44" style={styles.confirmNo} onClick={() => setConfirmCancelId(null)}>No</button>
+                          </div>
+                        )}
                         {o.items.map((it, idx) => {
                           const l = itemListos(o, it), sv = itemServidos(o, it);
                           const disponibles = l - sv;
@@ -752,14 +763,14 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
                                 <span style={styles.itemEstadoName}>
                                   {it.qty}× {itemNombre(it)}
                                   <span style={{ ...styles.itemEstadoTag, color: sv >= it.qty ? "var(--c-5b7553-t)" : disponibles > 0 ? "var(--c-2f6690-t)" : "var(--c-8a8272-t)" }}>
-                                    {sv >= it.qty ? "servido" : disponibles > 0 ? `${disponibles} listo${disponibles > 1 ? "s" : ""} para servir` : "en cocina"}
+                                    {sv >= it.qty ? (ext ? "entregado" : "servido") : disponibles > 0 ? `${disponibles} listo${disponibles > 1 ? "s" : ""} ${vParaServir}` : "en cocina"}
                                     {it.qty > 1 && ` · ${sv}/${it.qty} servidos`}
                                   </span>
                                   {it.cambioDe && <span style={{ ...styles.itemEstadoTag, color: "var(--c-b98a2e-t)" }}>↳ cambió de producto (antes: {it.cambioDe})</span>}
                                 </span>
                                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                                   {disponibles > 0 && (
-                                    <button style={styles.marcarServidoBtn} onClick={() => servirItem(o.id, idx)}><Check size={12} /> Servir{it.qty > 1 ? " 1" : ""}</button>
+                                    <button style={styles.marcarServidoBtn} onClick={() => servirItem(o.id, idx)}><Check size={12} /> {vServir}{it.qty > 1 ? " 1" : ""}</button>
                                   )}
                                   {puedeModificar && pendientes > 0 && (
                                     <button className="toque44" style={{ ...styles.iconBtn, ...(abierta ? { background: "var(--seg-on-bg)", color: "var(--seg-on-fg)" } : {}) }} aria-label="Quitar o cambiar este producto" aria-expanded={abierta} onClick={() => setLineaAbierta(abierta ? null : { orderId: o.id, idx })}><MoreHorizontal size={15} /></button>
@@ -786,7 +797,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
                           <button className="toque44" style={{ ...styles.marcarServidoBtn, alignSelf: "flex-start", minHeight: 44 }} aria-label="Reimprimir comanda" onClick={() => reimprimirComanda(o)}><Printer size={13} /> Reimprimir comanda</button>
                         )}
                         {porServir(o) > 1 && (
-                          <button style={{ ...styles.marcarServidoBtn, alignSelf: "flex-start" }} onClick={() => servirTodoListo(o.id)}><Check size={12} /> Servir todo lo listo ({porServir(o)})</button>
+                          <button style={{ ...styles.marcarServidoBtn, alignSelf: "flex-start" }} onClick={() => servirTodoListo(o.id)}><Check size={12} /> {vServir} todo lo listo ({porServir(o)})</button>
                         )}
                       </div>
                     );
@@ -948,7 +959,7 @@ export function MeseroView({ reservas = [], menu, orders, cuentas, usuarioActual
             if (n > 0) lineas.push({ orderId: o.id, idx, nombre: itemNombre(it), n, faltan: it.qty - itemListos(o, it), ts: o.ts, desde: traspasoAqui ? nombrePiso(config, pisoPrepDeLinea(it, config)) : null, de: mia ? null : c.mesero });
           });
         });
-        if (lineas.length > 0) grupos.push({ mesa: c.mesa, nombre: mesaNombre(mesas, c.mesa), lineas: lineas.sort((a, b) => a.ts - b.ts), ts: Math.min(...lineas.map((l) => l.ts)) });
+        if (lineas.length > 0) grupos.push({ mesa: c.mesa, externa: esExterna(c), nombre: mesaNombre(mesas, c.mesa), lineas: lineas.sort((a, b) => a.ts - b.ts), ts: Math.min(...lineas.map((l) => l.ts)) });
       });
     return grupos.sort((a, b) => a.ts - b.ts);
   })();

@@ -1,4 +1,6 @@
 import { useState, useRef } from "react";
+import { createPortal } from "react-dom";
+import { Hoja } from "../componentes/Hoja.jsx";
 import { AlertTriangle, Lock, PlayCircle, DoorClosed, RotateCcw, ChevronDown, ChevronUp, ArrowRightLeft, HandHelping, Printer } from "lucide-react";
 import { uid, money } from "../logica.js";
 import { updateRecord } from "../firebase.js";
@@ -17,7 +19,7 @@ import { styles } from "../estilos.js";
 import { hayVariasCajas, getCajas, nombreCaja, CAJA_BASE } from "../pisos.js";
 import { reversosEnRango } from "../facturacion/reversos.js";
 import { useDocumentosFiscales } from "../useFacturacion.js";
-import { agruparPorMes, arqueosDe, dateTimeLabel, duracionLabel, mesaNombre, movimientosDe, propinasEnRango, tieneRol, timeLabel, totalesMovimientos, ventasDelTurno } from "../utilidades.js";
+import { agruparPorMes, arqueosDe, dateTimeLabel, duracionLabel, mesaNombre, movimientosDe, propinasEnRango, tieneRol, timeLabel, totalesMovimientos, transferenciasDelTurno, ventasDelTurno } from "../utilidades.js";
 
 /* ---------------- Turno / arqueo de caja ---------------- */
 
@@ -25,6 +27,7 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
   const variasCajas = hayVariasCajas(config);
   const documentosFiscales = useDocumentosFiscales(!!turnoAbierto); // Notas Crédito: el efectivo devuelto sale del cajón
   const [base, setBase] = useState("0");
+  const [confirmarApertura, setConfirmarApertura] = useState(false); // «¿Abrir la caja con este efectivo?» antes de abrirla
   const [contado, setContado] = useState("0");
   const [contadoTarjeta, setContadoTarjeta] = useState("0");
   const [contadoTransf, setContadoTransf] = useState("0");
@@ -150,7 +153,20 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
           <div style={{ width: "100%", maxWidth: 360 }}>
             <CampoMonto placeholder="Efectivo inicial en caja" value={base} onChange={setBase} />
           </div>
-          <button style={{ ...styles.sendBtn, width: "100%", maxWidth: 360, minHeight: 50, fontSize: 16 }} onClick={abrirTurno}><PlayCircle size={18} /> Abrir caja</button>
+          <button style={{ ...styles.sendBtn, width: "100%", maxWidth: 360, minHeight: 50, fontSize: 16 }} onClick={() => setConfirmarApertura(true)}><PlayCircle size={18} /> Abrir caja</button>
+          {confirmarApertura && createPortal(
+            <Hoja onCerrar={() => setConfirmarApertura(false)} ancho={420} gap={12} label="Confirmar apertura de caja">
+              {({ cerrar: cerrarHoja }) => (
+                <>
+                  <div className="ms-hoja-titulo grande">¿Abrir la caja?</div>
+                  <div className="ms-hoja-sub detalle">Vas a abrir el turno con <b>{money(parseFloat(base) || 0)}</b> de efectivo inicial. Revisa que sea lo que contaste en el cajón: una vez abierta, para corregirlo hay que cerrar la caja y abrirla de nuevo.</div>
+                  <button style={styles.sendBtn} onClick={() => { setConfirmarApertura(false); abrirTurno(); }}><PlayCircle size={16} /> Sí, abrir caja con {money(parseFloat(base) || 0)}</button>
+                  <button style={styles.cancelEditBtn} onClick={cerrarHoja}>Revisar el monto</button>
+                </>
+              )}
+            </Hoja>,
+            document.body
+          )}
         </div>
       ) : (
         <div style={t.pagina}>
@@ -227,7 +243,7 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
             )}
             <div style={t.tarjeta}>
               <div style={t.tarjetaTitulo}>Entrega y cierre</div>
-          {!esAdmin && <div style={styles.closeConfirmText}>El total esperado en caja, tarjeta y transferencia se muestra al cerrar el turno, después de que registres lo que contaste.</div>}
+          {!esAdmin && <div style={styles.closeConfirmText}>Al cerrar ves lo registrado en tarjeta y transferencia para compararlo con el datáfono y el banco. El efectivo esperado solo se muestra después de que registres lo que contaste.</div>}
 
           {(
             <>
@@ -266,6 +282,7 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
         <HojaCierreTurno
           turno={turnoAbierto} nombreCaja={variasCajas ? turnoAbierto.cajaNombre : null} mesasAbiertas={mesasAbiertas} mesas={mesas}
           calculado={calculado} arqueos={arqueos}
+          tarjetaEsperada={tarjetaEsperada} transferenciaEsperada={transferenciaEsperada} transferencias={transferenciasDelTurno(cuentas, turnoAbierto)}
           contado={contado} setContado={setContado} contadoTarjeta={contadoTarjeta} setContadoTarjeta={setContadoTarjeta} contadoTransf={contadoTransf} setContadoTransf={setContadoTransf}
           observaciones={observaciones} setObservaciones={setObservaciones} todoCuadra={todoCuadra}
           calcular={calcular} corregir={() => setCalculado(false)} armarCierre={armarCierre} cuentas={cuentas} config={config} ancha={ancha} esAdmin={esAdmin}

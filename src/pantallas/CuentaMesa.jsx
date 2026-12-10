@@ -15,6 +15,7 @@ import { registrarPendiente } from "../deudasOps.js";
 import { RondasCuenta } from "./cuenta/RondasCuenta.jsx";
 import { PagosRegistrados } from "./cuenta/PagosRegistrados.jsx";
 import { HojaSaldoPendiente } from "./cuenta/HojaSaldoPendiente.jsx";
+import { HojaConfirmarCobro } from "./cuenta/HojaConfirmarCobro.jsx";
 import { CancelarCuentaCaja } from "./cuenta/CancelarCuentaCaja.jsx";
 import { DatosFactura } from "../componentes/DatosFactura.jsx";
 import { etiquetaDocumento } from "../facturacion/datosFiscales.js";
@@ -87,6 +88,14 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
   // Saldo pendiente: hoja para identificar al cliente que se lleva la deuda
   const [verPendiente, setVerPendiente] = useState(false);
   const [verFactura, setVerFactura] = useState(false);
+  // Antes de registrar un cobro se pide confirmar viendo la mesa y los productos ({ monto, metodo, fn } o null)
+  const [porConfirmar, setPorConfirmar] = useState(null);
+  // Referencia de la transferencia (últimos dígitos o nombre de quien pagó): se pide al confirmar el cobro y queda en el pago.
+  // Se lee desde un ref porque el cobro se ejecuta con la función de cuando se tocó el botón, antes de escribir la referencia.
+  const [refTransf, setRefTransf] = useState("");
+  const refTransfRef = useRef("");
+  const cambiarRefTransf = (v) => { refTransfRef.current = v; setRefTransf(v); };
+  const pedirConfirmar = (monto, fn, metodo = metodoSel, incluyeTransf = false) => { cambiarRefTransf(""); setPorConfirmar({ monto, metodo, fn, pideReferencia: metodo === "transferencia" || incluyeTransf }); };
   const [cliNombre, setCliNombre] = useState("");
   const [cliTelefono, setCliTelefono] = useState("");
   const [cliDoc, setCliDoc] = useState("");
@@ -140,6 +149,8 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
   // Guarda uno o varios pagos de una sola vez (un pago combinado son varios registros, uno por método).
   async function guardarPagos(entradas, extra = null) {
     if (cobrandoRef.current) return; // ya se está registrando un pago — ignora el segundo toque para no cobrar doble
+    const referencia = refTransfRef.current.trim().slice(0, 60);
+    if (referencia) entradas = entradas.map((e) => (e.pago && e.pago.metodoPago === "transferencia" ? { ...e, pago: { ...e.pago, referencia } } : e));
     cobrandoRef.current = true;
     setCobrando(true);
     try {
@@ -183,6 +194,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
           if (!u.ok) avisarFalloGuardado(); else auditar("anular_pago", montoRegistrado, "Pago deshecho desde el aviso");
         },
       });
+      return true;
     } finally {
       cobrandoRef.current = false;
       setCobrando(false);
@@ -291,6 +303,13 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
     avisar({ texto: "Cuenta cancelada", detalle: mesaNombre(mesas, cuenta.mesa), tipo: "info", deshacer: deshacerCancelacion });
   };
 
+  // Pago único en efectivo con menos plata de la que vale la cuenta: se registra lo recibido y lo que falta queda como saldo pendiente
+  const recibidoEf = metodoSel === "efectivo" ? Math.round(parseFloat(efectivoRecibido) || 0) : 0;
+  const dejarFaltante = async () => {
+    if (cobrandoRef.current || !(recibidoEf > 0 && recibidoEf < restante)) return;
+    const ok = await guardarPago({ id: uid(), ts: Date.now(), metodoPago: "efectivo", monto: recibidoEf, tipo: "mixto", etiqueta: "Pago parcial", procesadoPor: usuarioActual.nombre }, 0, { splitMode: "mixto" });
+    if (ok) setVerPendiente(true); // pide los datos del cliente para dejar el resto a su nombre
+  };
   const confirmarUnico = () => { if (!metodoSel) return; guardarPago({ id: uid(), ts: Date.now(), metodoPago: metodoSel, monto: total, tipo: "unico", etiqueta: null, items: itemsAgregados(orders, cuenta.id), procesadoPor: usuarioActual.nombre }, vueltaDejada(total)); };
 
   // Las partes se calculan sobre el total sin las propinas que alguien dejó con su vuelta, para que
@@ -397,7 +416,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
     const anotar = () => {
       if (!metodoSel || montoSel <= 0) return;
       const nuevo = { id: uid(), metodoPago: metodoSel, monto: montoSel, vuelta: vueltaDejada(montoSel) };
-      if (esFinal) { onConfirmar([...abonos, nuevo]); return; }
+      if (esFinal) { const lista = [...abonos, nuevo]; pedirConfirmar(objetivo, () => onConfirmar(lista), null, lista.some((a) => a.metodoPago === "transferencia")); return; }
       setAbonos([...abonos, nuevo]); setMontoAbono(""); setMetodoSel(null); setEfectivoRecibido(""); setVueltaPropina(false);
     };
     return (
@@ -635,9 +654,14 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                   <div style={styles.closeConfirmText}>Cobrar {money(total)}. Elige el método de pago:</div>
                   <MetodoPills selected={metodoSel} onSelect={seleccionarMetodo} />
                   {renderVueltos(total)}
+                  {recibidoEf > 0 && recibidoEf < restante && (
+                    <button style={{ ...styles.repeatBtn, margin: 0 }} disabled={cobrando} onClick={() => pedirConfirmar(recibidoEf, dejarFaltante)}>
+                      <Clock size={15} /> Cobrar {money(recibidoEf)} y dejar {money(restante - recibidoEf)} como saldo pendiente
+                    </button>
+                  )}
                   <div className="cu-fila8">
                     <button style={styles.cancelEditBtn} onClick={() => setModoLocal(null)}>Volver</button>
-                    <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel ? 1 : 0.4 }} disabled={!metodoSel} data-confirmar="1" data-atajo="confirmar" onClick={confirmarUnico}><Lock size={15} /> Confirmar cobro</button>
+                    <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel ? 1 : 0.4 }} disabled={!metodoSel} data-confirmar="1" data-atajo="confirmar" onClick={() => pedirConfirmar(total, confirmarUnico)}><Lock size={15} /> Confirmar cobro</button>
                   </div>
                 </>
               ) : effectiveModo === "mixto" ? (
@@ -657,7 +681,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                   {renderVueltos(montoEste)}
                   <div className="cu-fila8">
                     {pagos.length === 0 && <button style={styles.cancelEditBtn} onClick={() => setModoLocal(null)}>Volver</button>}
-                    <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel && montoEste > 0 ? 1 : 0.4 }} disabled={!metodoSel || montoEste <= 0} data-confirmar="1" data-atajo="confirmar" onClick={confirmarMixto}>
+                    <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel && montoEste > 0 ? 1 : 0.4 }} disabled={!metodoSel || montoEste <= 0} data-confirmar="1" data-atajo="confirmar" onClick={() => pedirConfirmar(montoEste, confirmarMixto)}>
                       <Check size={15} /> {montoEste <= 0 ? "Elige o escribe un monto" : `${montoEste >= restante ? "Registrar pago final" : "Registrar pago parcial"} — ${money(montoEste)}`}
                     </button>
                   </div>
@@ -685,7 +709,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                       {renderVueltos(montoParteActual)}
                       <div className="cu-fila8">
                         {partesRegistradas === 0 && <button style={styles.cancelEditBtn} onClick={() => setModoLocal(null)}>Volver</button>}
-                        <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel ? 1 : 0.4 }} disabled={!metodoSel} data-confirmar="1" data-atajo="confirmar" onClick={confirmarParte}><Check size={15} /> Registrar parte {parteActual}</button>
+                        <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel ? 1 : 0.4 }} disabled={!metodoSel} data-confirmar="1" data-atajo="confirmar" onClick={() => pedirConfirmar(montoParteActual, confirmarParte)}><Check size={15} /> Registrar parte {parteActual}</button>
                       </div>
                       {linkCombinar}
                     </>
@@ -758,11 +782,11 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                       {renderVueltos(totalCart)}
                       <div className="cu-fila8">
                         {pagos.length === 0 && <button style={styles.cancelEditBtn} onClick={() => setModoLocal(null)}>Volver</button>}
-                        <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel && cartMonto > 0 ? 1 : 0.4 }} disabled={!metodoSel || cartMonto === 0} data-confirmar="1" data-atajo="confirmar" onClick={confirmarProducto}><Check size={15} /> Registrar pago — {money(totalCart)}</button>
+                        <button style={{ ...styles.sendBtn, flex: 1, opacity: metodoSel && cartMonto > 0 ? 1 : 0.4 }} disabled={!metodoSel || cartMonto === 0} data-confirmar="1" data-atajo="confirmar" onClick={() => pedirConfirmar(totalCart, confirmarProducto)}><Check size={15} /> Registrar pago — {money(totalCart)}</button>
                       </div>
                       {cartMonto > 0 && linkCombinar}
                       {/* Para cuando alguien decide pagar de una vez todo lo que falta (aunque haya productos tocados arriba) */}
-                      <button style={{ ...styles.repeatBtn, margin: 0, opacity: metodoSel ? 1 : 0.5 }} disabled={!metodoSel} onClick={cobrarResto}>
+                      <button style={{ ...styles.repeatBtn, margin: 0, opacity: metodoSel ? 1 : 0.5 }} disabled={!metodoSel} onClick={() => pedirConfirmar(restante, cobrarResto)}>
                         Pagar todo lo pendiente — {money(restante)}
                       </button>
                       {!metodoSel && <div style={styles.closeConfirmText}>Elige primero el método de pago.</div>}
@@ -778,6 +802,11 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
               <Clock size={16} /> Dejar como saldo pendiente — {money(restante)}
             </button>
           )}
+          <HojaConfirmarCobro datos={porConfirmar} onCerrar={() => { cambiarRefTransf(""); setPorConfirmar(null); }} referencia={refTransf} onReferencia={cambiarRefTransf} cobrando={cobrando} lineas={agregados} total={total} restante={restante}
+            pedirPersonas={!esExterna(cuenta)} personas={cuenta.personas || 0} onPersonas={cambiarPersonas}
+            titulo={[cuenta.mesa, ...(cuenta.mesasExtra || [])].map((id) => mesaNombre(mesas, id)).join(" + ")}
+            detalleCuenta={`${ords.length} ${ords.length === 1 ? "ronda" : "rondas"}${cuenta.mesero ? ` · ${cuenta.mesero}` : ""}`}
+            onConfirmar={() => { const f = porConfirmar && porConfirmar.fn; setPorConfirmar(null); if (f) f(); cambiarRefTransf(""); }} />
           <HojaSaldoPendiente abierta={verPendiente} onCerrar={cerrarPendiente} mesas={mesas} cuenta={cuenta} restante={restante} cobrado={cobrado} clienteListo={clienteListo} guardando={guardandoPendiente} onConfirmar={confirmarPendiente}
             cliente={{ nombre: cliNombre, telefono: cliTelefono, doc: cliDoc, nota: cliNota }}
             onCliente={(campo, v) => ({ nombre: setCliNombre, telefono: setCliTelefono, doc: setCliDoc, nota: setCliNota })[campo](v)} />
