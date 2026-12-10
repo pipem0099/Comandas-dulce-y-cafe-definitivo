@@ -240,6 +240,49 @@
         }
       }
     },
+    "horasTrabajo": {
+      ".read": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true",
+      "$uid": {
+        ".read": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && auth.uid === $uid",
+        "$id": {
+          ".write": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true || (auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && auth.uid === $uid && newData.exists() && ((!data.exists() && !newData.child('salidaTs').exists() && !newData.child('extraMin').exists() && newData.child('entradaTs').val() >= now - 86400000 && newData.child('entradaTs').val() <= now + 60000) || (data.exists() && !data.child('salidaTs').exists() && newData.child('salidaTs').exists() && newData.child('salidaTs').val() <= now + 60000 && newData.child('salidaTs').val() >= data.child('entradaTs').val() && newData.child('entradaTs').val() === data.child('entradaTs').val() && newData.child('uid').val() === data.child('uid').val() && newData.child('tipo').val() === data.child('tipo').val() && newData.child('nota').val() === data.child('nota').val() && !newData.child('extraMin').exists())))",
+          ".validate": "newData.hasChildren(['uid','entradaTs']) && newData.child('uid').val() === $uid && (!newData.child('salidaTs').exists() || newData.child('salidaTs').val() >= newData.child('entradaTs').val())",
+          "uid": {
+            ".validate": "newData.isString()"
+          },
+          "nombre": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "entradaTs": {
+            ".validate": "newData.isNumber()"
+          },
+          "salidaTs": {
+            ".validate": "newData.isNumber()"
+          },
+          "extraMin": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1440"
+          },
+          "tipo": {
+            ".validate": "newData.isString() && (newData.val() === 'normal' || newData.val() === 'reemplazo')"
+          },
+          "nota": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "creadoPor": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "editadoPor": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "editadoTs": {
+            ".validate": "newData.isNumber()"
+          },
+          "$otro": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "facturacion": {
       "ajustes": {
         ".read": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true",
