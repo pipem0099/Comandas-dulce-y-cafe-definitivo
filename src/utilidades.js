@@ -1,4 +1,4 @@
-import { itemNombre } from "./logica.js";
+import { itemNombre, esExterna } from "./logica.js";
 import { orderTotal, cuentaOrders, cuentaSubtotal, cuentaGranTotal, pagosDe, pagosTotal, dayKey } from "./dinero.js";
 // Estas funciones se movieron a dinero.js (para poder probarlas sin el navegador); se siguen ofreciendo desde aquí.
 export { orderTotal, cuentaOrders, cuentaSubtotal, cuentaGranTotal, pagosDe, pagosTotal, dayKey };
@@ -64,7 +64,7 @@ export function estadoVisualMesa(cuenta, ordersDeLaCuenta) {
   // Lo que ya salió de cocina y falta llevar a la mesa pesa más que lo que sigue en cocina:
   // si salen de a una de 10 bebidas, la mesa avisa cuántas hay para servir YA.
   const paraServir = vivos.reduce((a, o) => a + porServir(o), 0);
-  if (paraServir > 0) return { tag: `${paraServir} para servir`, bg: "var(--info-solid)", color: "#F4F6F8", extra: enCocina ? "El resto sigue en cocina" : null };
+  if (paraServir > 0) return { tag: `${paraServir} ${esExterna(cuenta) ? "para entregar" : "para servir"}`, bg: "var(--info-solid)", color: "#F4F6F8", extra: enCocina ? "El resto sigue en cocina" : null };
   if (enCocina) return { tag: "En cocina", bg: "var(--danger-solid)", color: "#F4F6F8" };
   return { tag: "Cuenta abierta", bg: "var(--ok-solid)", color: "#F4F6F8" };
 }
@@ -244,6 +244,22 @@ export function ventasEnRango(cuentas, desde, hasta = Infinity, cajaId = null) {
 export function ventasDelTurno(cuentas, turno) {
   if (!turno) return { efectivo: 0, tarjeta: 0, transferencia: 0 };
   return ventasEnRango(cuentas, turno.aperturaTs, turno.cierreTs ? turno.cierreTs + 1 : Infinity, turno.cajaId || null);
+}
+// Las transferencias recibidas en el turno una por una (hora, mesa, monto y la referencia que anotó quien cobró), para compararlas
+// con la app del banco al cerrar. Misma regla de lapso y de caja que ventasEnRango.
+export function transferenciasDelTurno(cuentas, turno) {
+  if (!turno) return [];
+  const desde = turno.aperturaTs, hasta = turno.cierreTs ? turno.cierreTs + 1 : Infinity, cajaId = turno.cajaId || null;
+  const lista = [];
+  cuentas.filter((c) => c.estado !== "cancelada").forEach((c) => {
+    pagosDe(c).forEach((p) => {
+      const ts = p.ts || c.pagadaTs || 0;
+      if (p.metodoPago !== "transferencia") return;
+      if (cajaId && ((p.cajaId || c.cajaId || "principal") !== cajaId)) return;
+      if (ts >= desde && ts < hasta) lista.push({ id: p.id || `${c.id}-${ts}`, ts, monto: p.monto, referencia: p.referencia || "", mesa: c.mesa, cuentaId: c.id });
+    });
+  });
+  return lista.sort((a, b) => a.ts - b.ts);
 }
 // Propinas de las cuentas cobradas por completo en ese lapso
 export function propinasEnRango(cuentas, desde, hasta = Infinity, cajaId = null) {

@@ -25,6 +25,7 @@ import { styles } from "./estilos.js";
 import { AccesoDenegado, InicioSesion, SinAcceso } from "./pantallas/Acceso.jsx";
 import { NOMBRES_EXTERNOS, dayKey, rolesDe, tieneRol } from "./utilidades.js";
 import { perezoso } from "./cargaDiferida.js";
+import { preciosAjustados } from "./preciosVigentes.js";
 import { turnosAbiertosDe, turnoDeEsteEquipo } from "./pisos.js";
 import { BannerConexion } from "./componentes/BannerConexion.jsx";
 import { islaCritica } from "./componentes/Isla.jsx";
@@ -38,6 +39,7 @@ const MenuEditor = perezoso(() => import("./pantallas/Menu.jsx"), "MenuEditor");
 const ReservasView = perezoso(() => import("./pantallas/Reservas.jsx"), "ReservasView");
 const MesasEditor = perezoso(() => import("./pantallas/Mesas.jsx"), "MesasEditor");
 const Equipo = perezoso(() => import("./pantallas/Equipo.jsx"), "Equipo");
+const HorasEquipo = perezoso(() => import("./pantallas/HorasEquipo.jsx"), "HorasEquipo");
 const PanelFacturacion = perezoso(() => import("./pantallas/Facturacion.jsx"), "PanelFacturacion");
 const Respaldos = perezoso(() => import("./pantallas/Respaldos.jsx"), "Respaldos");
 const Analisis = perezoso(() => import("./pantallas/Analisis.jsx"), "Analisis");
@@ -53,6 +55,7 @@ function mergeConVentana(base, ventana) {
 
 export default function App() {
   const [role, setRole] = useState("mesero");
+  const [volverAMesas, setVolverAMesas] = useState(0); // sube cada vez que se toca "Mesero" estando ya en Mesero
   const [menu, setMenu] = useState(DEFAULT_MENU);
   const [kioskoCocina, setKioskoCocina] = useState(false);
   useEffect(() => instalarEnterSiguiente(), []);
@@ -73,7 +76,7 @@ export default function App() {
   insumosRef.current = insumos;
   const [equipo, setEquipo] = useState([]); // directorio del equipo (nombre, roles, activo): lo leen todos para elegir a quién entregar la caja
   const [focoProducto, setFocoProducto] = useState(null); // producto a abrir directo en «Menú y precios»
-  const [vista, setVista] = useState(null); // pantalla de administración abierta: menu | mesas | equipo | respaldos | ajustes
+  const [vista, setVista] = useState(null); // pantalla de administración abierta: menu | mesas | equipo | horas | respaldos | ajustes
   const ultimaMarcaPublica = useRef("");
   const [sesion, setSesion] = useState(undefined); // undefined = comprobando · null = sin iniciar sesión
   const [perfil, setPerfil] = useState(undefined); // undefined = cargando · null = esta cuenta no tiene perfil
@@ -464,6 +467,20 @@ export default function App() {
       if (huella !== ultimoEquipo.current) { ultimoEquipo.current = huella; updateShared("equipo", mapa); }
     });
   }, [loaded, esAdminApp]);
+  // Si se cambió el precio de un producto, las cuentas que todavía no se cobran pasan al precio nuevo (cobrar con el viejo
+  // es perder plata sin darse cuenta). Lo hace el administrador, que es quien edita el menú; las cuentas pagadas no cambian.
+  const ultimosPrecios = useRef("");
+  useEffect(() => {
+    if (!loaded || !esAdminApp || menu === DEFAULT_MENU) return;
+    const r = preciosAjustados(menu, orders, cuentas);
+    const ids = Object.keys(r.cambios);
+    if (ids.length === 0) return;
+    const huella = JSON.stringify(ids.map((id) => [id, r.cambios[id].items.map((it) => it.price)]));
+    if (huella === ultimosPrecios.current) return; // ya se envió y está guardándose
+    ultimosPrecios.current = huella;
+    saveOrdersMap(r.cambios);
+    avisar({ texto: `Precio actualizado en ${r.cuentas} ${r.cuentas === 1 ? "cuenta abierta" : "cuentas abiertas"}`, detalle: `Se cobra al precio nuevo.${r.conPagos ? ` ${r.conPagos} con pagos parciales conservan el anterior.` : ""}`, tipo: "info", duracion: 7000 });
+  }, [loaded, esAdminApp, menu, orders, cuentas, saveOrdersMap]);
   // Aviso público de que el negocio ya tiene propietario (oculta la opción de "primer ingreso").
   useEffect(() => {
     if (!loaded || !usuarioActual || !usuarioActual.propietario || !conexion.conectado) return;
@@ -496,6 +513,8 @@ export default function App() {
     setDirVista(vista || i0 < 0 || i1 < 0 ? 0 : Math.sign(i1 - i0));
     setVista(null); setRole(r);
   };
+  // Toque en el menú (lateral o barra inferior): si ya estás en Mesero, vuelve a la lista de mesas
+  const tocarSeccion = (r) => { if (r === "mesero" && role === "mesero") setVolverAMesas((n) => n + 1); cambiarRol(r); };
   // Pantallas de administración: entran desde la derecha y al cerrar salen hacia ella (en vez de desaparecer de golpe)
   const abrirVista = (v) => { clearTimeout(salidaTimer.current); setSaliendoVista(false); setDirVista(1); setVista(v); };
   const cerrarVista = () => {
@@ -532,10 +551,10 @@ export default function App() {
       </React.Suspense>
       {movil && !ocultarNav && <TopBar config={config} usuarioActual={usuarioActual} online={online && conexion.conectado} alertas={alertas} onIrAlerta={irDesdeAlerta} onIr={abrirVista} onSalir={cerrarSesionYRecargar} />}
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: movil ? "column" : "row" }}>
-        {!movil && !ocultarNav && <Lateral items={items} role={role} setRole={cambiarRol} config={config} usuarioActual={usuarioActual} online={online && conexion.conectado} alertas={alertas} onIrAlerta={irDesdeAlerta} ancho={dispositivo === "escritorio"} onIr={abrirVista} onSalir={cerrarSesionYRecargar} />}
+        {!movil && !ocultarNav && <Lateral items={items} role={role} setRole={tocarSeccion} config={config} usuarioActual={usuarioActual} online={online && conexion.conectado} alertas={alertas} onIrAlerta={irDesdeAlerta} ancho={dispositivo === "escritorio"} onIr={abrirVista} onSalir={cerrarSesionYRecargar} />}
         <div ref={contenidoRef} style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
       <AvisoRelevo turno={(usuarioActual && turnosAbiertos.find((t) => t.relevo && t.relevo.aUid === usuarioActual.uid)) || turnoAbierto} usuarioActual={usuarioActual} />
-      <BannerConexion conexion={conexion} esAdmin={esAdminApp} />
+      <BannerConexion conexion={conexion} esAdmin={esAdminApp} cuentas={cuentas} mesas={mesas} />
       <AvisoVersion />
       {pendientes > 0 && pendientesLentos && !errorGuardado && conexion.conectado && (
         <div style={styles.pendientesBanner} role="status">
@@ -560,6 +579,7 @@ export default function App() {
           {vista === "ajustes" && <div style={styles.screen}><AjustesPanel turnosAbiertos={turnosAbiertos} config={config} persistConfig={persistConfig} menu={menu} onClose={cerrarVista} onAbrirAsistente={() => setVerAsistente(true)} /></div>}
           {vista === "facturacion" && <div style={styles.screen}><PanelFacturacion usuarioActual={usuarioActual} onClose={cerrarVista} /></div>}
           {vista === "equipo" && <div style={styles.screen}><Equipo config={config} persistConfig={persistConfig} usuarioActual={usuarioActual} onClose={cerrarVista} /></div>}
+          {vista === "horas" && <div style={styles.screen}><HorasEquipo equipo={equipo} usuarioActual={usuarioActual} onClose={cerrarVista} /></div>}
           {vista === "analisis" && (
             <div style={styles.screen}>
               <Analisis
@@ -590,7 +610,7 @@ export default function App() {
         !tieneRol(usuarioActual, "mesero") && !tieneRol(usuarioActual, "admin") ? (
           <AccesoDenegado mensaje="Tu usuario no tiene el rol de Mesero — esto es Mesero." accion="Ir a Caja" onAccion={() => setRole("caja")} onCambiarUsuario={cerrarSesionYRecargar} />
         ) : (
-          <MeseroView reservas={reservas}
+          <MeseroView volverAMesas={volverAMesas} reservas={reservas}
             menu={menu} orders={orders} cuentas={cuentas} usuarioActual={usuarioActual} config={config}
             mesas={mesas} persistMesas={persistMesas}
             saveOrder={saveOrder} saveOrdersMap={saveOrdersMap} saveCuenta={saveCuenta}
@@ -621,7 +641,7 @@ export default function App() {
       </div>
         </div>
       </div>
-      {movil && !ocultarNav && <BarraInferior items={items} role={role} setRole={cambiarRol} />}
+      {movil && !ocultarNav && <BarraInferior items={items} role={role} setRole={tocarSeccion} />}
     </div>
   );
 }

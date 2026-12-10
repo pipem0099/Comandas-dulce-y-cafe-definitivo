@@ -29,8 +29,27 @@ export function claveLinea(baseId, mods) {
   if (!mods || mods.length === 0) return baseId;
   return `${baseId}~${mods.map((m) => `${m.g}:${m.o}`).sort().join("|")}`;
 }
+// Una opción puede SUMAR (extra) o RESTAR (una bola en vez de tres, quitar un ingrediente): su precio `p` y su costo `c` llevan signo.
+// El precio nunca baja de 0.
 export function precioUnitario(item, mods) {
-  return (item.price || 0) + (mods || []).reduce((a, m) => a + (m.p || 0), 0);
+  return Math.max(0, (item.price || 0) + (mods || []).reduce((a, m) => a + (m.p || 0), 0));
+}
+// Costo de UNA unidad con las opciones elegidas. Si el producto no tiene costo (0), no se inventa uno: queda 0
+// y el reporte usa la receta o el estimado, como siempre.
+export function costoUnitario(item, mods) {
+  const base = Number(item && item.cost) || 0;
+  if (!(base > 0)) return 0;
+  return Math.max(0, base + (mods || []).reduce((a, m) => a + (Number(m.c) || 0), 0));
+}
+// "Desde $X": el precio con la opción más barata de cada grupo obligatorio de elegir una.
+export function precioDesde(item) {
+  const grupos = (item && item.grupos) || [];
+  const base = item.price || 0;
+  const extra = grupos.reduce((a, g) => {
+    if (!(g.tipo === "uno" && g.requerido) || !(g.opciones || []).length) return a;
+    return a + Math.min(...g.opciones.map((o) => Number(o.precio) || 0));
+  }, 0);
+  return Math.max(0, base + extra);
 }
 export function modsTexto(mods) {
   return (mods || []).map((m) => m.n).join(", ");

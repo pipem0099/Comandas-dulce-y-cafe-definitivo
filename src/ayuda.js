@@ -8,9 +8,10 @@ export const GUIAS = [
     "Busca el producto o usa las categorías y toca **+**. Si tiene opciones (sabor, tamaño…), la app te las pregunta.",
     "Toca **Enviar pedido**: llega a la cocina al instante. Puedes agregar una nota para cocina con el botón de mensaje.",
     "¿Te equivocaste o el cliente cambió de idea? En el pedido, toca los tres puntos **⋯** del producto: **Quitar**, **Quitar 1** o **Cambiar por otro**. La cocina ve el cambio tachado, y tienes unos segundos para **Deshacer**.",
-    "Cuando la cocina marca un producto como listo, aparece en **Para servir ahora**. Toca **Servir** al llevarlo a la mesa (se sirve de a uno).",
+    "Cuando la cocina marca un producto como listo, aparece en **Para servir ahora**. Toca **Servir** al llevarlo a la mesa (en para llevar y domicilio dice **Entregar**).",
     "Para unir mesas (grupos grandes) usa el botón **⇄** de la mesa y elige **Juntar**. Se ven pegadas y quedan en una sola cuenta.",
     "Cuando el cliente pida la cuenta, avisa a caja. Una mesa ya pagada se libera al tocarla; si los clientes siguen y quieren pedir más, toca **Siguen aquí · quieren pedir más**.",
+    "Cuando llegues, toca tu nombre (arriba) → **Mis horas** → **Marcar mi entrada**. Al irte, **Marcar mi salida**. Así quedan tus horas bien contadas, llegues a la hora que llegues.",
   ] },
   { id: "cocina", titulo: "Cocina", resumen: "Preparar y marcar lo que está listo", pasos: [
     "Abre la pestaña **Cocina**. Los pedidos nuevos llegan a **Pendientes** (con sonido si lo tienes activado).",
@@ -18,6 +19,7 @@ export const GUIAS = [
     "En **Preparando**, marca cada producto con **Listo** cuando lo tengas. Pasa solo a **Listas** para que el mesero lo recoja; no hace falta esperar a que esté todo el pedido.",
     "Si el mesero cambia algo, sale un aviso amarillo y el producto quitado queda **tachado** (QUITADO o CAMBIÓ DE PRODUCTO). Toca **Entendido**.",
     "Arriba tienes sonido, tamaño de letra y pantalla completa, para dejar la tablet fija en la cocina.",
+    "Cuando llegues, toca tu nombre (arriba) → **Mis horas** → **Marcar mi entrada**. Al irte, **Marcar mi salida**. Así quedan tus horas bien contadas, llegues a la hora que llegues.",
   ] },
   { id: "caja", titulo: "Caja", resumen: "Abrir, cobrar, comprobantes y cerrar", pasos: [
     "Al empezar el día, en **Caja → Resumen**, abre la caja con la base de efectivo que dejaste.",
@@ -30,6 +32,7 @@ export const GUIAS = [
     "Registra el dinero que entra o sale del cajón (compras, retiros, base adicional) en **Registrar movimiento**.",
     "Al terminar el turno, **cierra la caja**: cuenta el efectivo y revisa tarjeta y transferencia. Si no cuadra, explica por qué; queda registrado.",
     "El comprobante es interno: **no es factura electrónica de venta**.",
+    "Cuando llegues, toca tu nombre (arriba) → **Mis horas** → **Marcar mi entrada**. Al irte, **Marcar mi salida**. Así quedan tus horas bien contadas, llegues a la hora que llegues.",
   ] },
   { id: "admin", titulo: "Dueño o administrador", resumen: "Configurar y controlar el negocio", pasos: [
     "En tu perfil (arriba a la derecha) están los ajustes: **Menú y precios**, **Mesas y plano**, **Equipo y usuarios**, **Respaldos y datos** y **Ajustes del negocio**.",
@@ -40,6 +43,8 @@ export const GUIAS = [
     "La **campana** de arriba te avisa de lo importante: caja abierta demasiadas horas, cancelaciones o descuentos inusuales, productos agotados o inventario por vencer.",
     "Una vez al mes, en **Respaldos y datos**, descarga una **copia completa** y guárdala fuera de la app (Drive, correo). La app te lo recuerda.",
     "Necesitas internet para usar la app. Si se cae, los cambios esperan y se suben al volver, pero **no cierres la app** mientras tanto.",
+    "Cuando llegues, toca tu nombre (arriba) → **Mis horas** → **Marcar mi entrada**. Al irte, **Marcar mi salida**. Así quedan tus horas bien contadas, llegues a la hora que llegues.",
+    "En **Horas del equipo** (tu nombre → Administración) ves quién está trabajando, las horas de cada persona por mes o quincena, y corriges olvidos, anotas **horas extra** y marcas **reemplazos**. Lo puedes descargar para Excel.",
   ] },
 ];
 

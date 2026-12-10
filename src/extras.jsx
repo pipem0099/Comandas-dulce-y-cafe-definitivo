@@ -10,7 +10,7 @@ import { getUmbrales, UMBRALES_DEFECTO, LIMITES_UMBRAL } from "./tiempos.js";
 import { getCajas, CAJA_BASE, turnosSinCaja } from "./pisos.js";
 import { updateRecord } from "./firebase.js";
 import {
-  uid, money, fmtNum, precioUnitario, getEstaciones, UNIDADES, estadoStock, costoReceta, TIPO_META,
+  uid, money, fmtNum, precioUnitario, precioDesde, getEstaciones, UNIDADES, estadoStock, costoReceta, TIPO_META,
 } from "./logica.js";
 
 /* Pantallas nuevas: variantes, configuración de producto, ajustes del negocio
@@ -117,6 +117,25 @@ export function CampoNumero({ value, onChange, placeholder, style }) {
   );
 }
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+// «+$1.000» / «−$1.000» (las opciones pueden sumar o restar)
+const masMenos = (n) => `${n < 0 ? "−" : "+"}${money(Math.abs(n))}`;
+
+// Monto con signo: un botón +/− y el monto. El teclado numérico del celular no trae el «−», por eso el botón.
+// Guarda el número con signo ("-6250"). `restaPorDefecto` lo deja en «−» mientras el monto esté vacío (grupos de «quitar»).
+function CampoSigno({ value, onChange, placeholder, restaPorDefecto, ariaLabel }) {
+  const [resta, setResta] = useState(() => num(value) < 0 || (num(value) === 0 && !!restaPorDefecto));
+  const mag = String(value === undefined || value === null ? "" : value).replace(/\D/g, "");
+  const emitir = (m, r) => onChange(m && r ? `-${m}` : m);
+  return (
+    <span style={{ display: "flex", gap: 4, flex: 1, minWidth: 0 }}>
+      <button type="button" className="toque44" aria-label={`${ariaLabel || "Monto"}: ${resta ? "resta" : "suma"} (toca para cambiar)`}
+        style={{ ...x.btnSmall, width: 38, padding: 0, justifyContent: "center", fontSize: 17, fontWeight: 700, color: resta ? K.red : "var(--accent)" }}
+        onClick={() => { setResta(!resta); emitir(mag, !resta); }}>{resta ? "−" : "+"}</button>
+      <CampoPesos style={{ ...x.input, flex: 1, minWidth: 0 }} placeholder={placeholder} value={mag}
+        onChange={(v) => emitir(v, resta)} />
+    </span>
+  );
+}
 
 function Interruptor({ checked, onChange, children }) {
   return (
@@ -159,14 +178,14 @@ export function ModalOpciones({ item, onClose, onAdd }) {
   const totalCant = Object.values(cantOpc).reduce((a, b) => a + b, 0);
   const modsDe = (oidPrincipal) => grupos.flatMap((g) => {
     const elegidas = grupoCant && g.id === grupoCant.id ? [oidPrincipal] : (sel[g.id] || []);
-    return elegidas.map((oid) => { const o = (g.opciones || []).find((v) => v.id === oid); return o ? { g: g.id, o: o.id, n: o.nombre, p: o.precio || 0 } : null; }).filter(Boolean);
+    return elegidas.map((oid) => { const o = (g.opciones || []).find((v) => v.id === oid); return o ? { g: g.id, o: o.id, n: o.nombre, p: o.precio || 0, c: o.costo || 0 } : null; }).filter(Boolean);
   });
   const faltan = grupos.filter((g) => g.requerido && !(grupoCant && g.id === grupoCant.id) && (sel[g.id] || []).length === 0);
   const totalPrecio = grupoCant ? Object.entries(cantOpc).reduce((a, [oid, q]) => a + precioUnitario(item, modsDe(oid)) * q, 0) : null;
   const mods = grupos.flatMap((g) =>
     (sel[g.id] || []).map((oid) => {
       const o = (g.opciones || []).find((v) => v.id === oid);
-      return o ? { g: g.id, o: o.id, n: o.nombre, p: o.precio || 0 } : null;
+      return o ? { g: g.id, o: o.id, n: o.nombre, p: o.precio || 0, c: o.costo || 0 } : null;
     }).filter(Boolean)
   );
   const unit = precioUnitario(item, mods);
@@ -178,7 +197,7 @@ export function ModalOpciones({ item, onClose, onAdd }) {
         <div style={x.row}>
           <div style={{ flex: 1 }}>
             <div style={x.sheetTitle}>{item.name}</div>
-            <div style={x.sheetSub}>Desde {money(item.price)}</div>
+            <div style={x.sheetSub}>Desde {money(precioDesde(item))}</div>
           </div>
           <button className="toque44" style={x.btnIcon} onClick={cerrarHoja} aria-label="Cerrar"><X size={16} /></button>
         </div>
@@ -192,7 +211,7 @@ export function ModalOpciones({ item, onClose, onAdd }) {
                 <div key={o.id} style={{ ...x.optRow, ...(q > 0 ? x.optRowSel : {}), justifyContent: "space-between", cursor: "default" }}>
                   <span style={{ display: "flex", flexDirection: "column" }}>
                     <span style={{ fontWeight: 600 }}>{o.nombre}</span>
-                    {o.precio > 0 && <span style={x.optPrice}>+{money(o.precio)}</span>}
+                    {!!o.precio && <span style={x.optPrice}>{masMenos(o.precio)}</span>}
                   </span>
                   <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     {q > 0 && <button style={x.stepBtn} onClick={() => cambiarCant(o.id, -1)} aria-label="Menos"><Minus size={15} /></button>}
@@ -217,7 +236,7 @@ export function ModalOpciones({ item, onClose, onAdd }) {
                 <button key={o.id} style={{ ...x.optRow, ...(on ? x.optRowSel : {}) }} onClick={() => toggle(g, o)}>
                   <span style={{ ...x.optMark, borderRadius: g.tipo === "uno" ? 10 : 6, ...(on ? x.optMarkSel : {}) }}>{on && <Check size={12} strokeWidth={3} />}</span>
                   <span>{o.nombre}</span>
-                  {o.precio > 0 && <span style={x.optPrice}>+{money(o.precio)}</span>}
+                  {!!o.precio && <span style={x.optPrice}>{masMenos(o.precio)}</span>}
                 </button>
               );
             })}
@@ -262,7 +281,7 @@ const PLANTILLAS = {
   tamano: { nombre: "Tamaño", tipo: "uno", requerido: true, opciones: ["Pequeño", "Mediano", "Grande"] },
   termino: { nombre: "Término", tipo: "uno", requerido: true, opciones: ["Medio", "Tres cuartos", "Bien cocido"] },
   adicionales: { nombre: "Adicionales", tipo: "varios", requerido: false, opciones: ["Queso extra", "Tocineta", "Huevo"] },
-  sin: { nombre: "Quitar ingredientes", tipo: "varios", requerido: false, opciones: ["Sin cebolla", "Sin tomate", "Sin salsa"] },
+  sin: { nombre: "Quitar ingredientes", tipo: "varios", requerido: false, quita: true, opciones: ["Sin cebolla", "Sin tomate", "Sin salsa"] },
 };
 
 export function ProductoConfig({ item, config, insumos, onSave, onClose }) {
@@ -275,12 +294,12 @@ export function ProductoConfig({ item, config, insumos, onSave, onClose }) {
   const upO = (gid, oid, patch) => setGrupos((gs) => gs.map((g) => (g.id === gid ? { ...g, opciones: g.opciones.map((o) => (o.id === oid ? { ...o, ...patch } : o)) } : g)));
   const addGrupo = (tpl) => {
     const base = tpl || { nombre: "", tipo: "uno", requerido: false, opciones: [] };
-    setGrupos((gs) => [...gs, { id: uid(), nombre: base.nombre, tipo: base.tipo, requerido: base.requerido, max: 0, opciones: base.opciones.map((n) => ({ id: uid(), nombre: n, precio: 0 })) }]);
+    setGrupos((gs) => [...gs, { id: uid(), nombre: base.nombre, tipo: base.tipo, requerido: base.requerido, quita: !!base.quita, max: 0, opciones: base.opciones.map((n) => ({ id: uid(), nombre: n, precio: 0, costo: 0 })) }]);
   };
 
   const guardar = () => {
     const gl = grupos
-      .map((g) => ({ ...g, nombre: g.nombre.trim(), opciones: g.opciones.map((o) => ({ ...o, nombre: o.nombre.trim(), precio: num(o.precio) })).filter((o) => o.nombre) }))
+      .map((g) => ({ ...g, quita: !!g.quita, nombre: g.nombre.trim(), opciones: g.opciones.map((o) => ({ ...o, nombre: o.nombre.trim(), precio: num(o.precio), costo: num(o.costo) })).filter((o) => o.nombre) }))
       .filter((g) => g.nombre && g.opciones.length > 0)
       .map((g) => ({ ...g, max: g.tipo === "varios" && g.max > 0 ? Number(g.max) : 0 }));
     const rl = receta.map((r) => ({ insumoId: r.insumoId, cant: num(r.cant) })).filter((r) => r.insumoId && r.cant > 0);
@@ -293,7 +312,7 @@ export function ProductoConfig({ item, config, insumos, onSave, onClose }) {
     <div style={{ ...x.card, marginTop: 6, background: K.bg }} className="anim-in">
       {/* Opciones */}
       <div style={x.eyebrow}>Opciones y variantes</div>
-      <div style={x.hint}>Para tamaños, término de la carne, adicionales o ingredientes que se pueden quitar. El mesero las elige al tomar el pedido y el precio se ajusta solo.</div>
+      <div style={x.hint}>Para tamaños, término de la carne, adicionales o ingredientes que se pueden quitar. El mesero las elige al tomar el pedido y el precio se ajusta solo. Cada opción puede <b>sumar</b> (+) o <b>restar</b> (−) al precio y al costo: por ejemplo «1 bola» con − en el precio y − en el costo, o «Sin brownie» restando.</div>
       {grupos.map((g) => (
         <div key={g.id} style={{ ...x.card, padding: 12 }}>
           <div style={x.row}>
@@ -307,6 +326,7 @@ export function ProductoConfig({ item, config, insumos, onSave, onClose }) {
             </Segmentado>
             <Interruptor checked={!!g.requerido} onChange={(v) => upG(g.id, { requerido: v })}>Obligatorio</Interruptor>
           </div>
+          <Interruptor checked={!!g.quita} onChange={(v) => setGrupos((gs) => gs.map((q) => (q.id !== g.id ? q : { ...q, quita: v, opciones: q.opciones.map((o) => ({ ...o, precio: (v ? -1 : 1) * Math.abs(num(o.precio)), costo: (v ? -1 : 1) * Math.abs(num(o.costo)) })) })))}>Estas opciones quitan algo (restan precio y costo)</Interruptor>
           {g.tipo === "varios" && (
             <div style={x.row}>
               <span style={x.label}>Máximo a elegir (0 = sin límite)</span>
@@ -314,13 +334,22 @@ export function ProductoConfig({ item, config, insumos, onSave, onClose }) {
             </div>
           )}
           {g.opciones.map((o) => (
-            <div key={o.id} style={x.row}>
-              <input style={{ ...x.input, flex: 1.4 }} placeholder="Opción (ej: Grande)" value={o.nombre} onChange={(e) => upO(g.id, o.id, { nombre: e.target.value })} />
-              <CampoPesos style={{ ...x.input, flex: 1 }} placeholder="+ precio" value={o.precio || ""} onChange={(v) => upO(g.id, o.id, { precio: v })} />
-              <button className="toque44" style={x.btnDanger} onClick={() => setGrupos((gs) => gs.map((v) => (v.id === g.id ? { ...v, opciones: v.opciones.filter((q) => q.id !== o.id) } : v)))} aria-label="Quitar opción"><X size={14} /></button>
+            <div key={o.id} style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 8, borderBottom: `1px solid ${K.border}` }}>
+              <div style={x.row}>
+                <input style={{ ...x.input, flex: 1 }} placeholder="Opción (ej: Una bola)" value={o.nombre} onChange={(e) => upO(g.id, o.id, { nombre: e.target.value })} />
+                <button className="toque44" style={x.btnDanger} onClick={() => setGrupos((gs) => gs.map((v) => (v.id === g.id ? { ...v, opciones: v.opciones.filter((q) => q.id !== o.id) } : v)))} aria-label="Quitar opción"><X size={14} /></button>
+              </div>
+              <div style={x.row}>
+                <span style={{ ...x.hint, width: 52 }}>Precio</span>
+                <CampoSigno key={`p${g.quita}`} ariaLabel="Precio" restaPorDefecto={!!g.quita} placeholder="0" value={o.precio || ""} onChange={(v) => upO(g.id, o.id, { precio: v })} />
+              </div>
+              <div style={x.row}>
+                <span style={{ ...x.hint, width: 52 }}>Costo</span>
+                <CampoSigno key={`c${g.quita}`} ariaLabel="Costo" restaPorDefecto={!!g.quita} placeholder="0" value={o.costo || ""} onChange={(v) => upO(g.id, o.id, { costo: v })} />
+              </div>
             </div>
           ))}
-          <button style={x.btnSmall} onClick={() => setGrupos((gs) => gs.map((v) => (v.id === g.id ? { ...v, opciones: [...v.opciones, { id: uid(), nombre: "", precio: 0 }] } : v)))}><Plus size={13} /> Agregar opción</button>
+          <button style={x.btnSmall} onClick={() => setGrupos((gs) => gs.map((v) => (v.id === g.id ? { ...v, opciones: [...v.opciones, { id: uid(), nombre: "", precio: 0, costo: 0 }] } : v)))}><Plus size={13} /> Agregar opción</button>
         </div>
       ))}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
