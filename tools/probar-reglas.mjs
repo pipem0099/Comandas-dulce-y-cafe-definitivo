@@ -150,6 +150,7 @@ const BASE = normalizar({
   auditoria: { a0: { ts: 1000, uid: "cajero", nombre: "Pedro", accion: "descuento", monto: 1000 }, b0: { ts: 1000, uid: "admin2", nombre: "Admin", accion: "borrar_registros", motivo: "Borró 2 registros" } },
   propinasPagadas: { c1: "r1" },
   repartosPropinas: { r1: { ts: 1000, uid: "admin2", total: 1000, desde: 1, hasta: 2 } },
+  horasTrabajo: { mesero: { h1: { uid: "mesero", nombre: "Ana", entradaTs: Date.now() - 3600000 }, h2: { uid: "mesero", nombre: "Ana", entradaTs: 1000, salidaTs: 2000 } } },
   orders: { o1: { id: "o1", cuentaId: "c1", mesa: "1", ts: 1000, estado: "pendiente", items: [{ id: "m1", name: "Limonada", qty: 1, price: 9000 }] } },
   cuentas: {
     c1: { id: "c1", mesa: "1", ts: 1000, estado: "abierta", mesero: "Ana" },
@@ -352,6 +353,29 @@ caso("Propinas", "admin2", "NO puede borrar un reparto (se anula, no se borra)",
 caso("Propinas", "dueno", "SÍ: otro administrador puede anular un reparto ajeno", "set", "repartosPropinas/r1/anulado", true, SI);
 caso("Propinas", "admin2", "SÍ puede darle a un mesero lo que le tocó", "set", "propinasPersona/mesero/r9", { ts: 1000, monto: 4000 }, SI);
 caso("Propinas", "mesero", "NO puede darse propinas a sí mismo", "set", "propinasPersona/mesero/r9", { ts: 1000, monto: 4000 }, NO);
+const hrs = (extra = {}) => ({ uid: "mesero", nombre: "Ana", entradaTs: Date.now() - 60000, ...extra });
+caso("Horas", "mesero", "SÍ puede marcar su propia entrada", "set", "horasTrabajo/mesero/h9", hrs(), SI);
+caso("Horas", "mesero", "SÍ puede marcar su entrada como reemplazo", "set", "horasTrabajo/mesero/h9", hrs({ tipo: "reemplazo", nota: "cubre a Luis" }), SI);
+caso("Horas", "mesero", "SÍ puede marcar una entrada de hace unas horas (estaba sin internet)", "set", "horasTrabajo/mesero/h9", hrs({ entradaTs: Date.now() - 5 * 3600000 }), SI);
+caso("Horas", "mesero", "NO puede marcar la entrada de otra persona", "set", "horasTrabajo/cajero/h9", hrs({ uid: "cajero" }), NO);
+caso("Horas", "mesero", "NO puede firmar un turno propio con el uid de otro", "set", "horasTrabajo/mesero/h9", hrs({ uid: "cajero" }), NO);
+caso("Horas", "mesero", "NO puede inventar una entrada de hace 3 días", "set", "horasTrabajo/mesero/h9", hrs({ entradaTs: Date.now() - 3 * 86400000 }), NO);
+caso("Horas", "mesero", "NO puede marcar una entrada en el futuro", "set", "horasTrabajo/mesero/h9", hrs({ entradaTs: Date.now() + 3600000 }), NO);
+caso("Horas", "mesero", "NO puede crear un turno ya cerrado ni con extras", "set", "horasTrabajo/mesero/h9", hrs({ salidaTs: Date.now(), extraMin: 120 }), NO);
+caso("Horas", "mesero", "NO puede meter datos extra", "set", "horasTrabajo/mesero/h9", hrs({ truco: 1 }), NO);
+caso("Horas", "mesero", "SÍ puede marcar su salida del turno abierto", "set", "horasTrabajo/mesero/h1/salidaTs", Date.now(), SI);
+caso("Horas", "mesero", "NO puede marcar una salida anterior a su entrada", "set", "horasTrabajo/mesero/h1/salidaTs", Date.now() - 7200000, NO);
+caso("Horas", "mesero", "NO puede cambiar su hora de entrada", "set", "horasTrabajo/mesero/h1/entradaTs", Date.now() - 36000000, NO);
+caso("Horas", "mesero", "NO puede anotarse horas extra", "set", "horasTrabajo/mesero/h1/extraMin", 120, NO);
+caso("Horas", "mesero", "NO puede tocar un turno ya cerrado", "set", "horasTrabajo/mesero/h2/salidaTs", 99999, NO);
+caso("Horas", "mesero", "NO puede borrar un turno", "set", "horasTrabajo/mesero/h2", null, NO);
+caso("Horas", "cajero", "NO puede marcar la entrada de un compañero", "set", "horasTrabajo/mesero/h8", hrs(), NO);
+caso("Horas", "inactivo", "NO puede marcar horas si su cuenta está inactiva", "set", "horasTrabajo/inactivo/h9", hrs({ uid: "inactivo" }), NO);
+caso("Horas", "admin2", "SÍ puede registrar un turno de otra persona (con extras)", "set", "horasTrabajo/mesero/h9", hrs({ entradaTs: 1000, salidaTs: 5000000, extraMin: 90, tipo: "normal", editadoPor: "Admin", editadoTs: Date.now() }), SI);
+caso("Horas", "admin2", "SÍ puede corregir una salida olvidada", "set", "horasTrabajo/mesero/h2/salidaTs", 3000, SI);
+caso("Horas", "admin2", "SÍ puede borrar un turno", "set", "horasTrabajo/mesero/h2", null, SI);
+caso("Horas", "admin2", "NO puede guardar una salida anterior a la entrada", "set", "horasTrabajo/mesero/h9", hrs({ entradaTs: 5000, salidaTs: 1000 }), NO);
+caso("Horas", "admin2", "NO puede guardar extras absurdos", "set", "horasTrabajo/mesero/h9", hrs({ entradaTs: 1000, salidaTs: 5000, extraMin: 99999 }), NO);
 caso("Auditoría", "admin2", "SÍ puede borrar un evento ya registrado (el administrador limpia el registro)", "set", "auditoria/a0", null, SI);
 caso("Auditoría", "cajero", "NO puede borrar un evento ya registrado", "set", "auditoria/a0", null, NO);
 caso("Auditoría", "mesero", "NO puede borrar un evento ya registrado", "set", "auditoria/a0", null, NO);
@@ -447,6 +471,11 @@ const lecturas = [
   ["mesero", "propinasPersona/cajero", NO, "pero no las de otro"],
   ["cajero", "propinasPersona/mesero", NO, "ni la caja ve las de un mesero"],
   ["admin2", "propinasPersona/mesero", SI, "el administrador ve las de cualquiera"],
+  ["mesero", "horasTrabajo/mesero", SI, "cada persona ve sus propias horas"],
+  ["mesero", "horasTrabajo/cajero", NO, "pero no las de un compañero"],
+  ["mesero", "horasTrabajo", NO, "ni todas juntas"],
+  ["cajero", "horasTrabajo/mesero", NO, "ni la caja ve las horas de un mesero"],
+  ["admin2", "horasTrabajo", SI, "el administrador ve las horas de todo el equipo"],
   ["mesero", "repartosPropinas", NO, "el detalle de los repartos es del administrador"],
   ["admin2", "repartosPropinas", SI, "el administrador ve los repartos"],
   ["mesero", "propinasPagadas", SI, "todos pueden saber qué cuentas ya se repartieron (para calcular lo pendiente)"],

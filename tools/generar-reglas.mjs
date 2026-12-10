@@ -202,6 +202,31 @@ const reglas = {
         },
       },
     },
+    // Horas de trabajo: horasTrabajo/{uid}/{id}  (un registro por turno de trabajo de una persona: entrada, salida, extras).
+    //  · El administrador lo ve y lo escribe todo (corrige olvidos, anota horas extra, borra).
+    //  · Cada persona ve SOLO lo suyo y puede únicamente: marcar su ENTRADA (a su nombre, hora de hasta 24 h atrás por si estaba sin internet)
+    //    y marcar su SALIDA en el turno que tiene abierto. No puede cambiar horas ya marcadas, anotarse extras ni borrar.
+    horasTrabajo: {
+      ".read": ADMIN,
+      $uid: {
+        ".read": `${ACTIVO} && auth.uid === $uid`,
+        $id: {
+          ".write": `${ADMIN} || (${ACTIVO} && auth.uid === $uid && newData.exists() && ((!data.exists() && !newData.child('salidaTs').exists() && !newData.child('extraMin').exists() && newData.child('entradaTs').val() >= now - 86400000 && newData.child('entradaTs').val() <= now + 60000) || (data.exists() && !data.child('salidaTs').exists() && newData.child('salidaTs').exists() && newData.child('salidaTs').val() <= now + 60000 && newData.child('salidaTs').val() >= data.child('entradaTs').val() && ${igual("entradaTs")} && ${igual("uid")} && ${igual("tipo")} && ${igual("nota")} && !newData.child('extraMin').exists())))`,
+          ".validate": "newData.hasChildren(['uid','entradaTs']) && newData.child('uid').val() === $uid && (!newData.child('salidaTs').exists() || newData.child('salidaTs').val() >= newData.child('entradaTs').val())",
+          uid: { ".validate": "newData.isString()" },
+          nombre: { ".validate": "newData.isString() && newData.val().length <= 80" },
+          entradaTs: { ".validate": "newData.isNumber()" },
+          salidaTs: { ".validate": "newData.isNumber()" },
+          extraMin: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1440" },
+          tipo: { ".validate": "newData.isString() && (newData.val() === 'normal' || newData.val() === 'reemplazo')" },
+          nota: { ".validate": "newData.isString() && newData.val().length <= 200" },
+          creadoPor: { ".validate": "newData.isString() && newData.val().length <= 80" },
+          editadoPor: { ".validate": "newData.isString() && newData.val().length <= 80" },
+          editadoTs: { ".validate": "newData.isNumber()" },
+          $otro: { ".validate": false },
+        },
+      },
+    },
     // Facturación electrónica (DIAN). TRES ramas con permisos distintos:
     //  · facturacion/ajustes    configuración NO secreta: el equipo la lee (Caja necesita saber si está activa); solo el administrador la escribe.
     //  · facturacion/credencial/{modo}, catalogo/{modo}, mapeo/{modo}: solo el admin lee; solo el servidor escribe. Credencial: solo «proveedor + ••••1234»: la escribe ÚNICAMENTE la función del servidor (cuenta de servicio).

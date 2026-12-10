@@ -1,6 +1,6 @@
 // Pruebas locales de los cobros (sin internet): que dos dispositivos no se pisen, deshacer, ids y velocidad.   npm run cobros:probar
 import { aplicarPagos, deshacerPagos, deshacerCancelacionDe, idCuentaNueva, claveMesa } from "../src/cobros.js";
-import { pedidoEditable } from "../src/logica.js";
+import { pedidoEditable, precioUnitario, costoUnitario, precioDesde } from "../src/logica.js";
 import { cuentaGranTotal, cuentaOrders, pagosDe, dayKey } from "../src/dinero.js";
 
 let total = 0, fallas = 0;
@@ -66,6 +66,16 @@ ok(pagosDe({ pagos: { 0: pago("a", 1), 2: pago("b", 2) } }).length === 2, "pagos
 ok(pedidoEditable({ estado: "pendiente" }) && pedidoEditable({ estado: "preparando" }), "pedido pendiente o preparando: se puede modificar");
 ok(!pedidoEditable({ estado: "listo" }), "pedido listo en cocina: ya no se puede modificar ni cancelar");
 ok(!pedidoEditable({ estado: "servido" }) && !pedidoEditable({ estado: "cancelado" }) && !pedidoEditable(null) && !pedidoEditable(undefined), "servido, cancelado o inexistente: tampoco");
+
+
+/* Opciones que RESTAN (una bola en vez de tres, quitar un ingrediente): precio y costo con signo */
+const copa = { price: 12000, cost: 5750, grupos: [{ tipo: "uno", requerido: true, opciones: [{ precio: 0 }, { precio: -6250 }] }] };
+ok(precioUnitario(copa, []) === 12000 && precioUnitario(copa, [{ p: -6250, c: -2250 }]) === 5750, "una opción con precio negativo baja el precio de la copa a 5.750");
+ok(costoUnitario(copa, [{ p: -6250, c: -2250 }]) === 3500 && costoUnitario(copa, []) === 5750, "y baja el costo a 3.500 (el margen sale bien)");
+ok(precioUnitario(copa, [{ p: -20000 }]) === 0 && costoUnitario(copa, [{ c: -99999 }]) === 0, "ni el precio ni el costo bajan de 0");
+ok(costoUnitario({ price: 1000, cost: 0 }, [{ c: 500 }]) === 0, "sin costo en el producto no se inventa uno (el reporte usa receta o estimado)");
+ok(precioUnitario({ price: 10000 }, [{ p: -1000 }, { p: 2000 }]) === 11000, "restar y sumar opciones a la vez");
+ok(precioDesde(copa) === 5750 && precioDesde({ price: 8000 }) === 8000, "«Desde» usa la opción más barata de los grupos obligatorios");
 
 console.log(`\n${total - fallas} de ${total} pruebas cumplen lo esperado.`);
 if (fallas > 0) { console.error(`✘ ${fallas} prueba(s) fallaron.`); process.exit(1); }
