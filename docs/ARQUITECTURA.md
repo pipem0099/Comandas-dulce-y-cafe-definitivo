@@ -134,3 +134,11 @@ En `CuentaMesa.jsx` y `cuenta/*` las piezas fijas pasaron a clases `cu-*` de `in
 ## Pedido listo en cocina: el mesero ya no lo edita
 `pedidoEditable(o)` (en `logica.js`) dice si el mesero puede modificar o cancelar un pedido: solo mientras esté «pendiente» o «preparando». Con cocina en «listo» (o servido/cancelado) desaparecen el lápiz, el cancelar y el quitar/cambiar por producto; queda «Servir». Además hay una guarda en `startEdit`, `cancelarPedido`, `modificarLinea` y al guardar cambios: si cocina lo terminó mientras el mesero lo editaba, avisa «Cocina ya terminó este pedido…» y descarta los cambios en vez de guardarlos. Si cocina se equivocó, puede devolverlo a «preparando» (deshacer) y entonces vuelve a poder editarse. Prueba: `tools/probar-cobros.mjs`. Nota: es una regla de la pantalla; las reglas de la base de datos no distinguen el estado del pedido.
 En Menú y precios, el orden de los campos es ahora Costo y luego Precio (editar producto y nuevo producto).
+
+## Íconos de la app (PWA)
+
+Los íconos de `public/icons/` (192, 512, maskable, apple-touch, favicons) se generan desde un solo diseño: taza crema con vapor y plato dorados sobre degradado esmeralda (la misma familia de color de la app). El maskable lleva la taza dentro de la zona segura. Para regenerarlos: `node tools/generar-iconos.cjs <carpeta-salida>` (requiere Playwright) y copiar los PNG a `public/icons/`. En un teléfono con la app ya instalada, el ícono nuevo aparece al desinstalarla y volver a instalarla.
+
+## Opciones que suman o restan (precio y costo con signo)
+
+Cada opción de un producto tiene `precio` y `costo` con signo (sirve para «una bola en vez de tres» o «sin chantilly»). Ver `src/logica.js` (`precioUnitario`, `costoUnitario`, `precioDesde`) y `tools/humo/opciones.humo.jsx`.
