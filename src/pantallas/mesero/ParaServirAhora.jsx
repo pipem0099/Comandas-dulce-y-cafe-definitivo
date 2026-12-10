@@ -8,7 +8,7 @@ export function ParaServirAhora({ paraServirPorMesa, umbralesServir, ahoraServir
   if (!(paraServirPorMesa.length > 0)) return null;
   return (
     <div className="ancho" style={styles.paraServirWrap}>
-      <div style={styles.paraServirTitulo}><Volume2 size={13} /> PARA SERVIR AHORA</div>
+      <div style={styles.paraServirTitulo}><Volume2 size={13} /> {paraServirPorMesa.every((g) => g.externa) ? "PARA ENTREGAR AHORA" : paraServirPorMesa.some((g) => g.externa) ? "PARA SERVIR / ENTREGAR AHORA" : "PARA SERVIR AHORA"}</div>
       {paraServirPorMesa.map((g) => (
         <div key={g.mesa} className="anim-in" style={styles.paraServirCard}>
           <div className="ms-servir-cabecera">
@@ -19,8 +19,8 @@ export function ParaServirAhora({ paraServirPorMesa, umbralesServir, ahoraServir
             <div key={`${l.orderId}-${l.idx}`} style={styles.paraServirLinea}>
               <span style={styles.paraServirTxt}><b>{l.n}×</b> {l.nombre}{l.desde ? <span style={{ ...styles.paraServirFaltan, color: "var(--c-2f6690-t)" }}> · viene de {l.desde}{l.de ? ` (${l.de})` : ""}</span> : null}{l.faltan > 0 ? <span style={styles.paraServirFaltan}> · faltan {l.faltan} en cocina</span> : null}</span>
               <span className="ms-servir-acciones">
-                {l.n > 1 && <button style={styles.servirTodasBtn} onClick={() => servirLinea(l.orderId, l.idx)} title="Servir todas las que están listas">Todas ({l.n})</button>}
-                <button style={styles.marcarServidoBtn} onClick={() => servirItem(l.orderId, l.idx)}><Check size={12} /> Servir{l.n > 1 ? " 1" : ""}</button>
+                {l.n > 1 && <button style={styles.servirTodasBtn} onClick={() => servirLinea(l.orderId, l.idx)} title={g.externa ? "Entregar todas las que están listas" : "Servir todas las que están listas"}>Todas ({l.n})</button>}
+                <button style={styles.marcarServidoBtn} onClick={() => servirItem(l.orderId, l.idx)}><Check size={12} /> {g.externa ? "Entregar" : "Servir"}{l.n > 1 ? " 1" : ""}</button>
               </span>
             </div>
           ))}
