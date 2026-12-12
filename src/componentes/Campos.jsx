@@ -17,7 +17,7 @@ import { MESES, pad, aClave, deClave, fechaLegible, fechaCorta, semanasDelMes, h
  *   <CampoHora value="16:30" onChange />
  */
 
-const Z = 90; // por encima de otras hojas (muchos campos viven dentro de una hoja)
+const Z = 330; // por encima de cualquier otra hoja (muchos campos viven dentro de una hoja, incluidas las de z 300-320)
 
 const campo = {
   display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, width: "100%", minHeight: 44, padding: "0 14px", borderRadius: 12,
