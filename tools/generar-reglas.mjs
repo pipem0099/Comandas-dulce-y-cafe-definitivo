@@ -211,7 +211,7 @@ const reglas = {
       $uid: {
         ".read": `${ACTIVO} && auth.uid === $uid`,
         $id: {
-          ".write": `${ADMIN} || (${ACTIVO} && auth.uid === $uid && newData.exists() && ((!data.exists() && !newData.child('salidaTs').exists() && !newData.child('extraMin').exists() && newData.child('entradaTs').val() >= now - 86400000 && newData.child('entradaTs').val() <= now + 60000) || (data.exists() && !data.child('salidaTs').exists() && newData.child('salidaTs').exists() && newData.child('salidaTs').val() <= now + 60000 && newData.child('salidaTs').val() >= data.child('entradaTs').val() && ${igual("entradaTs")} && ${igual("uid")} && ${igual("tipo")} && ${igual("nota")} && !newData.child('extraMin').exists())))`,
+          ".write": `${ADMIN} || (${ACTIVO} && auth.uid === $uid && newData.exists() && ((!data.exists() && !newData.child('salidaTs').exists() && !newData.child('extraMin').exists() && !newData.child('festivo').exists() && newData.child('entradaTs').val() >= now - 86400000 && newData.child('entradaTs').val() <= now + 60000) || (data.exists() && !data.child('salidaTs').exists() && newData.child('salidaTs').exists() && newData.child('salidaTs').val() <= now + 60000 && newData.child('salidaTs').val() >= data.child('entradaTs').val() && ${igual("entradaTs")} && ${igual("uid")} && ${igual("tipo")} && ${igual("nota")} && !newData.child('extraMin').exists() && ${igual("festivo")})))`,
           ".validate": "newData.hasChildren(['uid','entradaTs']) && newData.child('uid').val() === $uid && (!newData.child('salidaTs').exists() || newData.child('salidaTs').val() >= newData.child('entradaTs').val())",
           uid: { ".validate": "newData.isString()" },
           nombre: { ".validate": "newData.isString() && newData.val().length <= 80" },
@@ -219,10 +219,39 @@ const reglas = {
           salidaTs: { ".validate": "newData.isNumber()" },
           extraMin: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1440" },
           tipo: { ".validate": "newData.isString() && (newData.val() === 'normal' || newData.val() === 'reemplazo')" },
+          festivo: { ".validate": "newData.isBoolean()" }, // día festivo: se paga como dominical (solo lo marca el administrador)
           nota: { ".validate": "newData.isString() && newData.val().length <= 200" },
           creadoPor: { ".validate": "newData.isString() && newData.val().length <= 80" },
           editadoPor: { ".validate": "newData.isString() && newData.val().length <= 80" },
           editadoTs: { ".validate": "newData.isNumber()" },
+          $otro: { ".validate": false },
+        },
+      },
+    },
+    // Nómina: lo que se paga a cada persona. SOLO el administrador lo lee y lo escribe (nadie más ve cuánto gana el resto).
+    //  · tarifasPersonal/{uid}: valor de la hora/día normal, extra y dominical.
+    //  · pagosPersonal/{uid}/{período}: marca de «ya se le pagó» (monto, quién y cuándo).
+    tarifasPersonal: {
+      ".read": ADMIN, ".write": ADMIN,
+      $uid: {
+        modo: { ".validate": "newData.isString() && (newData.val() === 'hora' || newData.val() === 'dia')" },
+        hora: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
+        horaExtra: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
+        horaDominical: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
+        horaExtraDominical: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
+        dia: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
+        diaDominical: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
+        $otro: { ".validate": false },
+      },
+    },
+    pagosPersonal: {
+      ".read": ADMIN, ".write": ADMIN,
+      $uid: {
+        $periodo: {
+          ".validate": "newData.hasChildren(['monto','ts'])",
+          monto: { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          ts: { ".validate": "newData.isNumber()" },
+          por: { ".validate": "newData.isString() && newData.val().length <= 80" },
           $otro: { ".validate": false },
         },
       },
@@ -284,7 +313,7 @@ const reglas = {
         uid: { ".validate": "newData.isString() && newData.val().length <= 80" },
         nombre: { ".validate": "newData.isString() && newData.val().length <= 120" },
         rol: { ".validate": "newData.isString() && newData.val().length <= 80" },
-        accion: { ".validate": "newData.isString() && (newData.val() === 'cancelar_cuenta' || newData.val() === 'cancelar_pedido' || newData.val() === 'descuento' || newData.val() === 'deshacer_cancelacion' || newData.val() === 'quitar_descuento' || newData.val() === 'anular_pago' || newData.val() === 'dejar_pendiente' || newData.val() === 'cobrar_pendiente' || newData.val() === 'condonar_deuda' || newData.val() === 'emitir_factura' || newData.val() === 'anular_factura' || newData.val() === 'guardar_credenciales_fiscales' || newData.val() === 'guardar_mapeo_fiscal' || newData.val() === 'prueba_emision_fiscal' || newData.val() === 'borrar_registros')" },
+        accion: { ".validate": "newData.isString() && (newData.val() === 'cancelar_cuenta' || newData.val() === 'cancelar_pedido' || newData.val() === 'quitar_producto' || newData.val() === 'cambiar_producto' || newData.val() === 'descuento' || newData.val() === 'deshacer_cancelacion' || newData.val() === 'quitar_descuento' || newData.val() === 'anular_pago' || newData.val() === 'dejar_pendiente' || newData.val() === 'cobrar_pendiente' || newData.val() === 'condonar_deuda' || newData.val() === 'emitir_factura' || newData.val() === 'anular_factura' || newData.val() === 'guardar_credenciales_fiscales' || newData.val() === 'guardar_mapeo_fiscal' || newData.val() === 'prueba_emision_fiscal' || newData.val() === 'borrar_registros')" },
         cuentaId: { ".validate": "newData.isString() && newData.val().length <= 80" },
         mesa: { ".validate": "(newData.isString() && newData.val().length <= 80) || newData.isNumber()" },
         monto: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000" },

@@ -354,6 +354,17 @@ caso("Propinas", "dueno", "SÍ: otro administrador puede anular un reparto ajeno
 caso("Propinas", "admin2", "SÍ puede darle a un mesero lo que le tocó", "set", "propinasPersona/mesero/r9", { ts: 1000, monto: 4000 }, SI);
 caso("Propinas", "mesero", "NO puede darse propinas a sí mismo", "set", "propinasPersona/mesero/r9", { ts: 1000, monto: 4000 }, NO);
 const hrs = (extra = {}) => ({ uid: "mesero", nombre: "Ana", entradaTs: Date.now() - 60000, ...extra });
+caso("Nómina", "admin2", "admin SÍ guarda tarifas", "set", "tarifasPersonal/mesero", { modo: "hora", hora: 6000, horaExtra: 9000 }, SI);
+caso("Nómina", "admin2", "tarifa con modo inválido NO", "set", "tarifasPersonal/mesero", { modo: "semana", hora: 6000 }, NO);
+caso("Nómina", "admin2", "tarifa con campo desconocido NO", "set", "tarifasPersonal/mesero", { modo: "hora", hora: 6000, bono: 1 }, NO);
+caso("Nómina", "admin2", "tarifa negativa NO", "set", "tarifasPersonal/mesero", { modo: "hora", hora: -5 }, NO);
+caso("Nómina", "mesero", "el mesero NO escribe su propia tarifa", "set", "tarifasPersonal/mesero", { modo: "hora", hora: 99999 }, NO);
+caso("Nómina", "cajero", "el cajero NO escribe tarifas", "set", "tarifasPersonal/cajero", { modo: "hora", hora: 1 }, NO);
+caso("Nómina", "admin2", "admin SÍ marca un pago", "set", "pagosPersonal/mesero/2026-12-mes", { monto: 500000, ts: Date.now(), por: "Admin" }, SI);
+caso("Nómina", "cajero", "el cajero NO marca pagos", "set", "pagosPersonal/mesero/2026-12-mes", { monto: 1, ts: Date.now() }, NO);
+caso("Nómina", "mesero", "el mesero NO se marca pagos", "set", "pagosPersonal/mesero/2026-12-mes", { monto: 1, ts: Date.now() }, NO);
+caso("Horas", "mesero", "NO puede marcar su entrada como festivo", "set", "horasTrabajo/mesero/h9", hrs({ festivo: true }), NO);
+caso("Horas", "admin2", "admin SÍ marca un turno festivo", "set", "horasTrabajo/mesero/h2", { uid: "mesero", nombre: "Ana", entradaTs: 1000, salidaTs: 2000, festivo: true }, SI);
 caso("Horas", "mesero", "SÍ puede marcar su propia entrada", "set", "horasTrabajo/mesero/h9", hrs(), SI);
 caso("Horas", "mesero", "SÍ puede marcar su entrada como reemplazo", "set", "horasTrabajo/mesero/h9", hrs({ tipo: "reemplazo", nota: "cubre a Luis" }), SI);
 caso("Horas", "mesero", "SÍ puede marcar una entrada de hace unas horas (estaba sin internet)", "set", "horasTrabajo/mesero/h9", hrs({ entradaTs: Date.now() - 5 * 3600000 }), SI);
@@ -427,6 +438,11 @@ caso("Errores de la app", "admin2", "limpia los errores", "set", "errores", null
 
 /* ───────── lecturas ───────── */
 const lecturas = [
+  ["mesero", "tarifasPersonal", NO, "Nómina: el mesero NO lee las tarifas"],
+  ["mesero", "tarifasPersonal/mesero", NO, "Nómina: el mesero NO lee ni su propia tarifa"],
+  ["cajero", "pagosPersonal", NO, "Nómina: el cajero NO lee los pagos al personal"],
+  ["admin2", "tarifasPersonal", SI, "Nómina: el admin SÍ lee las tarifas"],
+  ["admin2", "pagosPersonal", SI, "Nómina: el admin SÍ lee los pagos al personal"],
   ["anon", "sistema", SI, "la pantalla de ingreso lee el nombre y logo"],
   ["anon", "cuentas", NO, "sin sesión no se ve nada de ventas"],
   ["anon", "perfiles", NO, "sin sesión no se ve el equipo"],
