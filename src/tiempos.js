@@ -4,6 +4,12 @@ import { useEffect, useState } from "react";
  * Tiempos de espera de las comandas (Cocina) — lógica pura + un reloj liviano.
  * Los umbrales (en minutos) son editables en Ajustes → "Tiempos de espera" y viajan en config.tiempos.
  */
+/* Diferencia entre el reloj de este aparato y el del servidor (la llena firebase.js). Así la tablet de cocina y la del mesero
+   miden desde la misma hora aunque una tenga el reloj adelantado o atrasado. */
+let desfaseReloj = 0;
+export const fijarDesfaseReloj = (ms) => { desfaseReloj = Number.isFinite(ms) ? ms : 0; };
+export const ahoraReloj = () => Date.now() + desfaseReloj;
+
 export const UMBRALES_DEFECTO = { ambar: 5, rojo: 10 };
 export const LIMITES_UMBRAL = { min: 1, max: 60 };
 
@@ -20,7 +26,7 @@ export function getUmbrales(config, estacionId) {
 }
 
 /** "ok" | "ambar" | "rojo" según cuánto lleva esperando. */
-export function nivelEspera(ts, umbrales = UMBRALES_DEFECTO, ahora = Date.now()) {
+export function nivelEspera(ts, umbrales = UMBRALES_DEFECTO, ahora = ahoraReloj()) {
   if (!ts) return "ok";
   const mins = (ahora - ts) / 60000;
   if (mins >= umbrales.rojo) return "rojo";
@@ -31,14 +37,14 @@ export function nivelEspera(ts, umbrales = UMBRALES_DEFECTO, ahora = Date.now())
 export const COLOR_NIVEL = { ok: "var(--c-5b7553-t)", ambar: "var(--c-b98a2e-t)", rojo: "var(--c-c1442d-t)" };
 
 /** "m:ss" (o "h:mm:ss" pasada la hora). */
-export function relojEspera(ts, ahora = Date.now()) {
+export function relojEspera(ts, ahora = ahoraReloj()) {
   const secs = Math.max(0, Math.floor((ahora - ts) / 1000));
   const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
 /** "hace 7 min" para textos secundarios. */
-export function haceCuanto(ts, ahora = Date.now()) {
+export function haceCuanto(ts, ahora = ahoraReloj()) {
   const m = Math.max(0, Math.floor((ahora - ts) / 60000));
   if (m < 1) return "hace un momento";
   if (m < 60) return `hace ${m} min`;
@@ -48,9 +54,9 @@ export function haceCuanto(ts, ahora = Date.now()) {
 
 /** Re-dibuja el componente cada `ms` mientras esté montado y la pestaña esté visible; devuelve Date.now(). */
 export function useAhora(ms = 1000) {
-  const [ahora, setAhora] = useState(() => Date.now());
+  const [ahora, setAhora] = useState(() => ahoraReloj());
   useEffect(() => {
-    const tick = () => { if (!document.hidden) setAhora(Date.now()); };
+    const tick = () => { if (!document.hidden) setAhora(ahoraReloj()); };
     const id = setInterval(tick, ms);
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); };

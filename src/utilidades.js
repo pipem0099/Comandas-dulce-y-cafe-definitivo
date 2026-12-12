@@ -56,6 +56,10 @@ export function mesaOrderIndex(mesas, mesaId) {
 // Estado visual de una mesa para la cuadrícula y el plano: distingue entre
 // "hay algo pendiente en cocina" (rojo), "ya está listo pero nadie lo ha
 // llevado a la mesa" (azul), "cuenta abierta, todo servido" (verde) y libre.
+// Para llevar / domicilio ya pagado cuyo pedido aún no se entrega completo (el cliente pagó y se fue): sigue "vivo" hasta entregar (máximo 12 h, para que cuentas viejas no reaparezcan).
+export function faltaEntregar(cuenta, ordersDeLaCuenta) {
+  return !!cuenta && esExterna(cuenta) && cuenta.estado === "pagada" && Date.now() - (cuenta.pagadaTs || cuenta.ts || 0) < 12 * 3600 * 1000 && (ordersDeLaCuenta || []).some((o) => o.estado !== "cancelado" && o.items.some((it) => itemServidos(o, it) < it.qty));
+}
 export function estadoVisualMesa(cuenta, ordersDeLaCuenta) {
   if (!cuenta) return { tag: "Libre", bg: "var(--c-ede7d8-b)", color: "var(--c-8a8272-t)" };
   if (esPorLiberar(cuenta)) return { tag: "Pagada · liberar", bg: "var(--warn-solid)", color: "#1a1204", extra: "Toca para liberar la mesa" };
@@ -64,6 +68,7 @@ export function estadoVisualMesa(cuenta, ordersDeLaCuenta) {
   // Lo que ya salió de cocina y falta llevar a la mesa pesa más que lo que sigue en cocina:
   // si salen de a una de 10 bebidas, la mesa avisa cuántas hay para servir YA.
   const paraServir = vivos.reduce((a, o) => a + porServir(o), 0);
+  if (faltaEntregar(cuenta, ordersDeLaCuenta)) return { tag: paraServir > 0 ? `Pagado · ${paraServir} para entregar` : "Pagado · falta entregar", bg: paraServir > 0 ? "var(--info-solid)" : "var(--warn-solid)", color: paraServir > 0 ? "#F4F6F8" : "#1a1204", extra: enCocina ? "El resto sigue en cocina" : null };
   if (paraServir > 0) return { tag: `${paraServir} ${esExterna(cuenta) ? "para entregar" : "para servir"}`, bg: "var(--info-solid)", color: "#F4F6F8", extra: enCocina ? "El resto sigue en cocina" : null };
   if (enCocina) return { tag: "En cocina", bg: "var(--danger-solid)", color: "#F4F6F8" };
   return { tag: "Cuenta abierta", bg: "var(--ok-solid)", color: "#F4F6F8" };

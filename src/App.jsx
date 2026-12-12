@@ -427,9 +427,9 @@ export default function App() {
   const esAdminActual = !!usuarioActual && tieneRol(usuarioActual, "admin");
   const minutoActual = Math.floor(Date.now() / 60000);
   const alertas = useMemo(
-    () => (esAdminActual ? calcularAlertas({ turnoAbierto: turnosAbiertos[0] || null, cuentas, orders, menu, insumos, errores, config, deudas }) : []),
+    () => (esAdminActual ? calcularAlertas({ turnoAbierto: turnosAbiertos[0] || null, cuentas, orders, menu, insumos, errores, config, deudas, mesas }) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [esAdminActual, turnosAbiertos, cuentas, orders, deudas, menu, insumos, errores, config, minutoActual]
+    [esAdminActual, turnosAbiertos, cuentas, orders, deudas, menu, insumos, errores, config, mesas, minutoActual]
   );
   // Una alerta urgente NUEVA se anuncia con un aviso (la primera carga no, para no recibir una avalancha al entrar)
   const alertasVistas = useRef(null);

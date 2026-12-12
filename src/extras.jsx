@@ -703,6 +703,7 @@ export function NuevoPedidoExterno({ tipo, onCancel, onCrear }) {
   const [direccion, setDireccion] = useState("");
   const [referencia, setReferencia] = useState("");
   const [envio, setEnvio] = useState("");
+  const [minutos, setMinutos] = useState(0); // 0 = sin hora prometida; si no, minutos desde ahora
   const valido = esDom ? nombre.trim() && direccion.trim() : true;
   const Icono = esDom ? Bike : ShoppingBag;
 
@@ -727,9 +728,18 @@ export function NuevoPedidoExterno({ tipo, onCancel, onCrear }) {
             <CampoPesos placeholder="Costo del domicilio (se suma a la cuenta)" value={envio} onChange={setEnvio} />
           </>
         )}
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--c-5c5648-t)" }}>¿En cuánto se lo prometes al cliente?</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {[[0, "Sin hora"], [15, "15 min"], [30, "30 min"], [45, "45 min"], [60, "1 hora"]].map(([m, t]) => (
+              <button key={m} type="button" className="toque44" aria-pressed={minutos === m} onClick={() => setMinutos(m)}
+                style={{ padding: "0 14px", borderRadius: 999, border: "1px solid var(--btn2-line)", background: minutos === m ? "var(--accent)" : "var(--btn2-bg)", color: minutos === m ? "#fff" : "var(--btn2-fg)", fontSize: 13.5, fontWeight: 600, cursor: "pointer" }}>{t}</button>
+            ))}
+          </div>
+        </div>
         <button
           style={{ ...x.btnPrimary, opacity: valido ? 1 : 0.45 }} disabled={!valido}
-          onClick={() => onCrear({ tipo, cliente: { nombre: nombre.trim(), telefono: telefono.trim(), direccion: direccion.trim(), referencia: referencia.trim() }, costoEnvio: esDom ? num(envio) : 0 })}
+          onClick={() => onCrear({ entregaMin: minutos, tipo, cliente: { nombre: nombre.trim(), telefono: telefono.trim(), direccion: direccion.trim(), referencia: referencia.trim() }, costoEnvio: esDom ? num(envio) : 0 })}
         >
           <Check size={16} /> Crear y tomar pedido
         </button>

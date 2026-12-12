@@ -2,6 +2,7 @@ import { initializeApp, getApps } from "firebase/app";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut } from "firebase/auth";
 import { getDatabase, ref, onValue, get, query, orderByChild, startAt, equalTo, set, update, remove, increment, runTransaction } from "firebase/database";
 import { uid as nuevoId } from "./logica.js";
+import { fijarDesfaseReloj } from "./tiempos.js";
 import { almacenIndexedDB } from "./sinConexion/almacen.js";
 import { crearBandeja } from "./sinConexion/bandeja.js";
 import { crearEspejo } from "./sinConexion/espejo.js";
@@ -264,7 +265,7 @@ export async function crearCuentaPropietaria(correo, clave) {
 /** Deja constancia (que nadie puede editar ni borrar) de una cancelación, descuento o anulación: quién, cuándo y cuánto. */
 // Hora del servidor: si el reloj del celular está adelantado o atrasado, la bitácora (que valida la hora) no se pierde.
 let desfaseReloj = 0;
-try { onValue(ref(db, ".info/serverTimeOffset"), (s) => { desfaseReloj = Number(s.val()) || 0; }, () => {}); } catch (e) { /* sin red: se usa el reloj del dispositivo */ }
+try { onValue(ref(db, ".info/serverTimeOffset"), (s) => { desfaseReloj = Number(s.val()) || 0; fijarDesfaseReloj(desfaseReloj); }, () => {}); } catch (e) { /* sin red: se usa el reloj del dispositivo */ }
 export const ahoraServidor = () => Date.now() + desfaseReloj;
 
 export async function registrarAuditoria(evento) {

@@ -1,5 +1,5 @@
 import { estadoStock, money } from "./logica.js";
-import { dayKey } from "./utilidades.js";
+import { dayKey, mesaNombre } from "./utilidades.js";
 import { prepararVentas, alertasBaseline } from "./analitica.js";
 import { diasDesde, totalPendiente } from "./deudas.js";
 
@@ -13,11 +13,13 @@ const HORAS_TURNO_ALTA = 18;
 const DIAS_AVISO_VENCE = 7;
 export const DIAS_DEUDA_VIEJA = 7;
 const DIAS_DEUDA_ALTA = 30;
+const HORAS_CUENTA_MEDIA = 4;  // una cuenta abierta tanto tiempo suele ser un olvido o una cuenta mezclada
+const HORAS_CUENTA_ALTA = 8;
 
 const n0 = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const listaCorta = (nombres, max = 4) => (nombres.length <= max ? nombres.join(", ") : `${nombres.slice(0, max).join(", ")} y ${nombres.length - max} más`);
 
-export function calcularAlertas({ turnoAbierto, cuentas = [], orders = [], menu = [], insumos = [], errores = [], config = {}, deudas = [], ahora = Date.now() }) {
+export function calcularAlertas({ turnoAbierto, cuentas = [], orders = [], menu = [], insumos = [], errores = [], config = {}, deudas = [], mesas = [], ahora = Date.now() }) {
   const alertas = [];
   const ventas = prepararVentas(cuentas, orders); // venta neta real de cada cuenta pagada (la cuenta no guarda "total")
   const hoy = dayKey(ahora);
@@ -33,6 +35,27 @@ export function calcularAlertas({ turnoAbierto, cuentas = [], orders = [], menu 
         vista: "caja", tab: "turno", donde: "Caja › Resumen",
       });
     }
+  }
+
+  /* 1a) Cuentas abiertas hace demasiado (olvidadas, mezcladas o sin cobrar) y cuentas abiertas con la caja cerrada */
+  const abiertas = cuentas.filter((c) => c && c.estado === "abierta" && c.ts);
+  const viejas = abiertas.filter((c) => (ahora - c.ts) / 3600000 >= HORAS_CUENTA_MEDIA).sort((a, b) => a.ts - b.ts);
+  if (viejas.length > 0) {
+    const horasMax = Math.floor((ahora - viejas[0].ts) / 3600000);
+    alertas.push({
+      id: "cuentas-abiertas-largo", nivel: horasMax >= HORAS_CUENTA_ALTA ? "alta" : "media",
+      titulo: `${viejas.length} ${viejas.length === 1 ? "cuenta lleva" : "cuentas llevan"} ${HORAS_CUENTA_MEDIA}+ horas abiertas`,
+      detalle: `${listaCorta(viejas.map((c) => mesaNombre(mesas, c.mesa)))} · la más antigua, ${horasMax} h. Revisa que no se hayan quedado sin cobrar o mezcladas con otra mesa.`,
+      vista: "caja", donde: "Caja",
+    });
+  }
+  if (!turnoAbierto && abiertas.length > 0) {
+    alertas.push({
+      id: "cuentas-con-caja-cerrada", nivel: "media",
+      titulo: `Hay ${abiertas.length} ${abiertas.length === 1 ? "cuenta abierta" : "cuentas abiertas"} y la caja está cerrada`,
+      detalle: `${listaCorta(abiertas.map((c) => mesaNombre(mesas, c.mesa)))}. Si se cobran sin caja abierta, ese dinero no entra al cuadre de ningún turno.`,
+      vista: "caja", donde: "Caja",
+    });
   }
 
   /* 1b) Cuentas pendientes de cobro con varios días */
