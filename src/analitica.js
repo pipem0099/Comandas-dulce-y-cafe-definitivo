@@ -154,13 +154,16 @@ export function rentabilidad(ventas, menu, { rango, insumos = [], plantilla = {}
   for (const v of lista) {
     const f = v.subtotal > 0 ? v.descuento / v.subtotal : 0; // el descuento se reparte en proporción a lo que pesó cada línea
     for (const it of v.items) {
-      const key = it.baseId || it.id;
-      const m = porId.get(key);
+      const idBase = it.baseId || it.id;
+      const m = porId.get(idBase);
+      // Se agrupa por NOMBRE: dos códigos distintos con el mismo nombre (p. ej. un ítem viejo sin baseId) eran dos filas iguales.
+      const nombreFila = (m && m.name) || it.name || "";
+      const key = String(nombreFila).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") || idBase;
       const qty = n0(it.qty);
       const venta = qty * n0(it.price) * (1 - f);
       const { costo, fuente } = costoDeLinea(it, m, insumos, plantilla);
       let p = mapa.get(key);
-      if (!p) { p = { id: key, name: (m && m.name) || it.name, cat: (m && m.cat) || "", qty: 0, venta: 0, ventaConCosto: 0, costo: 0, margen: 0, estimado: false, lineasSinCosto: 0 }; mapa.set(key, p); }
+      if (!p) { p = { id: idBase, name: nombreFila, cat: (m && m.cat) || "", qty: 0, venta: 0, ventaConCosto: 0, costo: 0, margen: 0, estimado: false, lineasSinCosto: 0 }; mapa.set(key, p); }
       p.qty += qty; p.venta += venta; ventaTotal += venta;
       if (fuente === "sin") { p.lineasSinCosto += 1; continue; }
       p.ventaConCosto += venta; p.costo += qty * costo; p.margen += venta - qty * costo;
