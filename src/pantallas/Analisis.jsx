@@ -125,9 +125,9 @@ function Resumen({ ventas, ahora }) {
 /* ───────── 3 · Rentabilidad real de productos ───────── */
 const CLASES = {
   estrella: ["Estrella", "Se vende mucho y deja mucho", C.verde],
-  caballo: ["Se vende mucho, deja poco", "Revisa su precio o su costo", C.oro],
-  puzzle: ["Deja mucho, se vende poco", "Promociónalo o ponlo más visible", C.oro],
-  perro: ["Vende poco y deja poco", "Candidato a salir del menú", C.rojo],
+  caballo: ["Alta rotación", "Se vende mucho, deja poco: revisa su precio o su costo", C.oro],
+  puzzle: ["Alto margen", "Deja mucho, se vende poco: promociónalo o ponlo más visible", C.oro],
+  perro: ["Baja salida", "Vende poco y deja poco: candidato a salir del menú", C.rojo],
 };
 function Productos({ ventas, menu, insumos, plantilla, ahora, onCostos }) {
   const [dias, setDias] = useState(30);
@@ -164,8 +164,8 @@ function Productos({ ventas, menu, insumos, plantilla, ahora, onCostos }) {
             </div>
             <div className="an-nota" style={{ margin: "2px 0 6px" }}>
               {p.qty} {p.qty === 1 ? "unidad" : "unidades"} · margen {Math.round(p.margenPct)}%{p.estimado ? " (costo estimado)" : ""}
-              {c && <> · <b style={{ color: c[2] }}>{c[0]}</b></>}
             </div>
+            {c && <span className="an-insignia" title={c[1]} style={{ color: c[2], borderColor: c[2] }}>{c[0]}</span>}
             <Barra pct={(Math.abs(p.margen) / maxM) * 100} color={p.margen < 0 ? C.rojo : C.oro} />
           </div>
         );
@@ -271,7 +271,7 @@ function Semana({ ventas, menu, insumos, config, persistConfig, ahora }) {
         return (
           <div key={w} style={{ padding: "6px 0" }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: C.texto }}>
-              <b>{d.nombre}</b><span><b>{d.n > 0 ? money(d.pronostico) : "—"}</b>{d.n > 0 && <span style={{ color: C.suave }}> · {money(d.p25)}–{money(d.p75)}</span>}</span>
+              <b>{d.nombre}</b><span><b>{d.n > 0 ? money(d.pronostico) : "—"}</b>{d.n > 0 && d.p25 !== d.p75 && <span style={{ color: C.suave }}> · {money(d.p25)}–{money(d.p75)}</span>}</span>
             </div>
             <Barra pct={(d.pronostico / maxPron) * 100} />
           </div>
@@ -530,7 +530,7 @@ export function Analisis({ turnos, equipo, mesas, onDetalle, cuentasVivas, order
   const plantilla = useMemo(() => ((config && config.margenActivo) ? Object.fromEntries(Object.entries((config && config.plantillaCostos) || {}).map(([k, v]) => [k, Number(v) || 0])) : {}), [config]);
   return (
     <>
-      <CabeceraAdmin titulo="Análisis y reportes" onClose={onClose} />
+      <CabeceraAdmin compacta titulo="Análisis y reportes" onClose={onClose} />
       <div className="ancho ancho-admin" style={{ ...styles.menuScroll, paddingBottom: 40 }}>
         <Tabs valor={tab} onChange={setTab} opciones={[["reportes", "Reportes"], ["resultado", "Lo que me queda"], ["resumen", "Comparativo"], ["productos", "Productos"], ["perdidas", "Pérdidas"], ["semana", "Semana"], ["costos", "Costos"]]} />
         {cargandoHistorial && !historialListo && <div className="an-nota suave" style={{ marginBottom: 10 }}>Cargando los últimos 120 días…</div>}

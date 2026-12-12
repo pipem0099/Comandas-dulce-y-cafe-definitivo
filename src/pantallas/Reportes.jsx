@@ -15,6 +15,9 @@ import { ReportesExtra, SeccionR } from "./ReportesExtra.jsx";
 import { DetalleVentaHoja } from "../componentes/DetalleVentaHoja.jsx";
 import { PanelPropinas } from "./PanelPropinas.jsx";
 import { QuedaDelPeriodo } from "./QuedaDelPeriodo.jsx";
+import { FilaFin } from "../componentes/FilaFin.jsx";
+import { CopiarResumen, armarTexto } from "../componentes/CopiarResumen.jsx";
+import { HojaLiquidacion } from "./hojasLiquidacion.jsx";
 import { comparativaPeriodo, limitesDeRango, ventasPorHora, ventasPorProducto, productosTop, ventasPorMesero, totalesDelRango } from "../analiticaReportes.js";
 import { prepararVentas, rentabilidad, rangosComparables, resumenPeriodo, comparar } from "../analitica.js";
 
@@ -100,6 +103,23 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
       comparativa={!necesitaHistorial || historialCompleto ? comparativaPeriodo(rango, cuentas, orders) : null} propinasReparto={esAdmin ? propinasRef.current : null} />
   );
 
+  const imprimirLiquidacion = () => imprimir(
+    <HojaLiquidacion config={config} usuario={usuarioActual} d={{
+      etiqueta: etiquetaRango, rangoTxt: rangoTexto, bruto: cuentaBrutaRango, descuentos: descuentosRango, neta: totalRango - propinasRango,
+      hayCosto: huboCostosCargados, costo: costoProductos, margen: margenRango, margenPct, aprox, canceladasN: canceladasRango.length, canceladasMonto: totalCanceladoRango,
+      efectivo: porMetodo.efectivo.monto, salidas: salidasCaja, entradas: entradasCaja, efectivoNeto: efectivoEnCaja, transferencias: porMetodo.transferencia.monto,
+      tarjeta: porMetodo.tarjeta.monto, otros: porMetodo.otro.monto, propinas: propinasRango, totalCobrado: totalMetodos,
+    }} />
+  );
+
+  // Dato ganador de cada bloque plegable (se ve sin abrirlo)
+  const horaPico = Object.entries(porHora).sort((x, y) => y[1] - x[1])[0];
+  const resumenes = {
+    cuando: horaPico && horaPico[1] > 0 ? `Hora pico: ${horaCorta(Number(horaPico[0]))} · ${money(horaPico[1])}` : undefined,
+    que: topProductos.length ? `Top: ${topProductos[0][0]} · ${money(topProductos[0][1].subtotal)}` : undefined,
+    quien: meserosOrdenados.length ? `Top: ${meserosOrdenados[0][0]} · ${money(meserosOrdenados[0][1].total)}` : undefined,
+  };
+
   return (
     <div className={incrustado ? undefined : "ancho ancho-admin"} style={incrustado ? undefined : styles.menuScroll}>
       <FilaTabs className="no-imprimir" style={{ ...styles.cajaTabSwitch, padding: "0 0 12px" }}>
@@ -136,54 +156,51 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
 
       {esAdmin && (
         <>
-          <div style={{ ...styles.catLabel, marginTop: 16 }}>RESUMEN FINANCIERO</div>
+          <div style={{ ...styles.catLabel, marginTop: 16, display: "flex", alignItems: "center", gap: 2 }}>RESUMEN DE VENTA Y MARGEN
+            <InfoTip titulo="Venta neta y margen">La venta neta es el consumo menos descuentos y cortesías, sin propinas. El margen es lo que queda después de restar el costo de los productos vendidos{rentab.hayEstimado ? " (parte del costo es estimado)" : ""}.</InfoTip>
+          </div>
           <div style={styles.turnoBox}>
-            <div style={styles.subtotalRow}><span>Consumo bruto (antes de descuentos)</span><span>{money(cuentaBrutaRango)}</span></div>
-            <div style={styles.subtotalRow}><span>Descuentos y cortesías aplicados</span><MontoSigno valor={descuentosRango} signo="−" /></div>
-            <div style={styles.subtotalRow}><span>Propinas</span><MontoSigno valor={propinasRango} signo="+" positivo /></div>
-            <div style={{ ...styles.subtotalRow, ...styles.subtotalRowFinal }}><span>Total cobrado</span><span><NumeroAnimado valor={totalRango} formato={money} /></span></div>
+            <FilaFin a="Venta bruta (antes de descuentos)" b={money(cuentaBrutaRango)} />
+            <FilaFin a="Descuentos y cortesías" b={<MontoSigno valor={descuentosRango} signo="−" />} />
+            <FilaFin total a="Venta neta" b={<NumeroAnimado valor={totalRango - propinasRango} formato={money} />} />
             {huboCostosCargados && (
               <>
-                <div style={styles.subtotalRow}><span>Costo de productos vendidos</span><span>−{money(costoProductos)}</span></div>
-                <div style={{ ...styles.subtotalRow, ...styles.subtotalRowFinal }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>Margen
-                    <InfoTip titulo="Margen">
-                      Es la utilidad bruta: lo que queda de las ventas después de descontar el costo de los productos, ya sin descuentos ni cortesías.
-                      <br /><br />En este periodo es <b>{margenPct}%</b> de lo vendido{rentab.hayEstimado ? " (parte del costo es estimado)" : ""}.
-                    </InfoTip>
-                  </span>
-                  <span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{aprox}{money(margenRango)}</span>
-                </div>
+                <FilaFin a="Costo de productos vendidos" b={`−${money(costoProductos)}`} />
+                <FilaFin total a={`Margen real · ${margenPct}%`} b={`${aprox}${money(margenRango)}`} />
               </>
             )}
-            <div style={styles.subtotalRow}>
-              <span style={{ color: canceladasRango.length > 0 ? "var(--c-c1442d-t)" : undefined }}>Cuentas canceladas sin cobrar ({canceladasRango.length})</span>
-              <span style={{ color: canceladasRango.length > 0 ? "var(--c-c1442d-t)" : undefined }}>{money(totalCanceladoRango)}</span>
-            </div>
+            <FilaFin a={`Cuentas canceladas sin cobrar (${canceladasRango.length})`} b={money(totalCanceladoRango)} color={canceladasRango.length > 0 ? "var(--c-c1442d-t)" : undefined} />
+            {Math.abs(totalMetodos - totalRango) > 1 && totalMetodos > 0 && (
+              <FilaFin a="Por cobrar o sin registrar" b={money(Math.abs(totalMetodos - totalRango))} color="var(--c-b98a2e-t)" sub="Cuentas con saldo pendiente o pagos sin registrar" />
+            )}
           </div>
         </>
       )}
 
       {esAdmin && totalMetodos > 0 && (
         <>
-          <div style={{ ...styles.catLabel, marginTop: 16 }}>LO COBRADO, POR MÉTODO DE PAGO</div>
+          <div style={{ ...styles.catLabel, marginTop: 16, display: "flex", alignItems: "center", gap: 2 }}>LIQUIDACIÓN · DÓNDE ESTÁ LA PLATA
+            <InfoTip titulo="Cómo se calcula">El efectivo no cuenta la base con la que se abrió cada caja. La tarjeta es lo cobrado: el banco suele descontar su comisión al abonar.</InfoTip>
+          </div>
           <div style={styles.turnoBox}>
             {[["efectivo", "Efectivo"], ["transferencia", "Transferencias"], ["tarjeta", "Tarjeta"], ["otro", "Otros"]].filter(([k]) => porMetodo[k].monto > 0 || k !== "otro").map(([k, t]) => (
-              <div key={k} style={styles.subtotalRow}>
-                <span>{t}<span style={{ opacity: 0.6, fontSize: 12.5 }}> · {porMetodo[k].n} {porMetodo[k].n === 1 ? "pago" : "pagos"} · {Math.round((porMetodo[k].monto / totalMetodos) * 100)}%</span></span>
-                <span style={{ fontVariantNumeric: "tabular-nums" }}>{money(porMetodo[k].monto)}</span>
-              </div>
+              <FilaFin key={k} a={t} sub={`${porMetodo[k].n} ${porMetodo[k].n === 1 ? "pago" : "pagos"} · ${Math.round((porMetodo[k].monto / totalMetodos) * 100)}%`} b={money(porMetodo[k].monto)} />
             ))}
-            <div style={{ ...styles.subtotalRow, ...styles.subtotalRowFinal }}><span>Total cobrado (con propinas)</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(totalMetodos)}</span></div>
-            <div style={{ ...styles.catLabel, margin: "12px 0 2px" }}>DÓNDE ESTÁ LA PLATA</div>
-            <div style={styles.subtotalRow}><span>Efectivo cobrado</span><span>{money(porMetodo.efectivo.monto)}</span></div>
-            <div style={styles.subtotalRow}><span>Salidas de caja (gastos, proveedores, retiros)</span><MontoSigno valor={salidasCaja} signo="−" /></div>
-            {entradasCaja > 0 && <div style={styles.subtotalRow}><span>Ingresos a la caja</span><MontoSigno valor={entradasCaja} signo="+" positivo /></div>}
-            <div style={{ ...styles.subtotalRow, ...styles.subtotalRowFinal }}><span>En la caja (efectivo)</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(efectivoEnCaja)}</span></div>
-            <div style={styles.subtotalRow}><span>En el banco (transferencias)</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(porMetodo.transferencia.monto)}</span></div>
-            <div style={styles.subtotalRow}><span>Por llegar del datáfono (tarjeta)</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(porMetodo.tarjeta.monto)}</span></div>
-            <div style={{ fontSize: 12, opacity: 0.7, padding: "4px 0" }}>El efectivo no cuenta la base con la que se abrió cada caja. La tarjeta es lo cobrado: el banco suele descontar su comisión al abonar.</div>
-            {Math.abs(totalMetodos - totalRango) > 1 && <div style={{ fontSize: 12, opacity: 0.7, padding: "4px 0" }}>Difiere del total vendido en {money(Math.abs(totalMetodos - totalRango))}: cuentas con saldo pendiente o pagos sin registrar.</div>}
+            <FilaFin total a="Total cobrado (con propinas)" b={money(totalMetodos)} />
+            <div style={{ ...styles.catLabel, margin: "12px 0 2px" }}>EN LA CAJA</div>
+            <FilaFin a="Efectivo cobrado" b={money(porMetodo.efectivo.monto)} />
+            <FilaFin a="Salidas de caja (gastos, proveedores, retiros)" b={<MontoSigno valor={salidasCaja} signo="−" />} />
+            {entradasCaja > 0 && <FilaFin a="Ingresos a la caja" b={<MontoSigno valor={entradasCaja} signo="+" positivo />} />}
+            <FilaFin total a="Efectivo neto en caja" b={money(efectivoEnCaja)} />
+            <FilaFin a="En el banco (transferencias)" b={money(porMetodo.transferencia.monto)} />
+            <FilaFin a="Por llegar del datáfono (tarjeta)" b={money(porMetodo.tarjeta.monto)} />
+          </div>
+          <div className="barra-acciones">
+            <CopiarResumen texto={() => armarTexto("Liquidación " + etiquetaRango, rangoTexto, [
+              ["Venta", [["Venta bruta", money(cuentaBrutaRango)], ["Descuentos", "−" + money(descuentosRango)], ["Venta neta", money(totalRango - propinasRango)], huboCostosCargados && ["Costo de productos", "−" + money(costoProductos)], huboCostosCargados && ["Margen", aprox + money(margenRango) + " (" + margenPct + "%)"], ["Canceladas sin cobrar (" + canceladasRango.length + ")", money(totalCanceladoRango)]]],
+              ["Dónde está la plata", [["Efectivo cobrado", money(porMetodo.efectivo.monto)], ["Salidas de caja", "−" + money(salidasCaja)], entradasCaja > 0 && ["Ingresos a caja", "+" + money(entradasCaja)], ["Efectivo neto en caja", money(efectivoEnCaja)], ["En banco (transferencias)", money(porMetodo.transferencia.monto)], ["Por llegar (datáfono)", money(porMetodo.tarjeta.monto)], ["Total cobrado (con propinas)", money(totalMetodos)]]],
+            ])} />
+            <button type="button" className="copiar-resumen" onClick={imprimirLiquidacion}><Printer size={14} /><span>Imprimir / PDF</span></button>
           </div>
         </>
       )}
@@ -267,7 +284,7 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
         return (
           <ReportesExtra rango={rango} pagadas={pagadasRango} orders={orders} menu={menu} cuentasBase={cuentas} ordersBase={orders}
             historialListo={!necesitaHistorial || !!historialCompleto} onVerDia={onVerDia} onAbrirCategoria={(cat) => setDetalleVenta({ cat })} mesas={mesas} config={config} usuarioActual={usuarioActual}
-            grafico={grafico} top5={top5} meseros={meseros} />
+            grafico={grafico} top5={top5} meseros={meseros} resumenes={resumenes} />
         );
       })()}
       </div>

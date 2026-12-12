@@ -4,6 +4,10 @@ import { aplanar } from "../horasTrabajo.js";
 import { resultadoDelPeriodo } from "../resultado.js";
 import { inicioDia } from "../analitica.js";
 import { money } from "../logica.js";
+import { Printer } from "lucide-react";
+import { InfoTip } from "../componentes/InfoTip.jsx";
+import { CopiarResumen, armarTexto } from "../componentes/CopiarResumen.jsx";
+import { imprimir, Hoja, Seccion, Tabla } from "../impresion.jsx";
 
 /* «Lo que me queda»: ventas − costo de productos − nómina − gastos, por día, semana o mes. Solo administración.
    Todo el cálculo vive en src/resultado.js (con pruebas); aquí solo se dibuja. */
@@ -38,6 +42,16 @@ export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, aho
   const listo = arbolHoras !== null && tarifas !== null;
   const registros = useMemo(() => aplanar(arbolHoras), [arbolHoras]);
   const r = useMemo(() => resultadoDelPeriodo({ ventas, menu, insumos, plantilla, turnos, registrosHoras: registros, tarifas: tarifas || {}, desde, hasta, ahora }), [ventas, menu, insumos, plantilla, turnos, registros, tarifas, desde, hasta, ahora]);
+
+  const imprimirResultado = () => imprimir(
+    <Hoja titulo="Lo que me queda" subtitulo={(PERIODOS.find((x) => x[0] === clave) || [])[1]}>
+      <Seccion titulo="Resultado del período">
+        <Tabla cols={[{ t: "Concepto", v: (f) => f[0] }, { t: "Valor", d: true, w: "28%", v: (f) => f[1] }]}
+          filas={[["Ventas (sin propinas, con descuentos)", money(r.ventas)], ["Costo de los productos vendidos", "−" + money(r.costoProductos)], ["Margen sobre productos", money(r.margenProductos)], ["Nómina del período", "−" + money(r.nomina)], ["Gastos del negocio", "−" + money(r.gastos)]]}
+          pie={["Lo que me queda", money(r.quedan)]} />
+      </Seccion>
+    </Hoja>
+  );
 
   return (
     <>
@@ -74,7 +88,11 @@ export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, aho
       {listo && r.trabajandoAhora > 0 && clave !== "pasado" && (
         <div className="an-nota suave" style={{ marginBottom: 8 }}>{r.trabajandoAhora} {r.trabajandoAhora === 1 ? "persona sigue trabajando" : "personas siguen trabajando"}: su pago entra cuando marque la salida.</div>
       )}
-      <div className="an-nota suave">No incluye arriendo, servicios ni impuestos (la app no los conoce). Los pagos a proveedores y los retiros tampoco se restan: las compras ya están en el costo de los productos y un retiro no es un gasto. La nómina usa las tarifas que pusiste, sin recargos de ley.</div>
+      <div className="barra-acciones">
+        <CopiarResumen texto={() => armarTexto("Lo que me queda · " + (PERIODOS.find((x) => x[0] === clave) || [])[1], null, [["Resultado", [["Ventas (sin propinas)", money(r.ventas)], ["Costo de productos", "−" + money(r.costoProductos)], ["Margen sobre productos", money(r.margenProductos)], ["Nómina", "−" + money(r.nomina)], ["Gastos del negocio", "−" + money(r.gastos)], ["Lo que me queda", money(r.quedan)]]]])} />
+        <button type="button" className="copiar-resumen" onClick={imprimirResultado}><Printer size={14} /><span>Imprimir / PDF</span></button>
+        <InfoTip titulo="Qué no incluye">No incluye arriendo, servicios ni impuestos (la app no los conoce). Los pagos a proveedores y los retiros tampoco se restan: las compras ya están en el costo de los productos y un retiro no es un gasto. La nómina usa las tarifas que pusiste, sin recargos de ley.</InfoTip>
+      </div>
     </>
   );
 }

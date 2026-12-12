@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, LogIn, LogOut, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, LogIn, LogOut, Plus, Printer } from "lucide-react";
+import { InfoTip } from "../componentes/InfoTip.jsx";
+import { imprimir } from "../impresion.jsx";
+import { HojaPlanilla } from "./hojasLiquidacion.jsx";
 import { CabeceraAdmin } from "../componentes/CabeceraAdmin.jsx";
 import { Chevron, Segmentado } from "../componentes/Comunes.jsx";
 import { HojaTurno } from "./horas/HojaTurno.jsx";
@@ -110,15 +113,26 @@ export function HorasEquipo({ equipo = [], usuarioActual, onClose }) {
   const bajar = () => descargar(csvHoras(delPeriodo, ahora), `Horas ${MESES[mes]} ${anio}${tipoPeriodo === "q1" ? " primera quincena" : tipoPeriodo === "q2" ? " segunda quincena" : ""}.csv`);
   const etiquetaPeriodo = `${tipoPeriodo === "q1" ? "1.ª quincena · " : tipoPeriodo === "q2" ? "2.ª quincena · " : ""}${mayus(MESES[mes])} ${anio}`;
 
+  const imprimirPlanilla = () => {
+    const filas = resumen.filter((p) => p.turnos > 0).map((p) => {
+      const n = nomina.get(p.uid); const t = (tarifas || {})[p.uid] || {};
+      const tarifa = sinTarifa(t) ? "sin tarifa" : t.modo === "dia" ? `${money(t.dia || 0)}/día` : `${money(t.hora || 0)}/h`;
+      const extra = n ? n.extraMin : p.extraMin;
+      return { nombre: p.nombre, turnos: p.turnos, dias: p.dias, regulares: minutosLegible(Math.max(0, p.min - extra)), extra: minutosLegible(extra), tarifa, total: money(n ? n.total : 0) };
+    });
+    imprimir(<HojaPlanilla filas={filas} totalPagar={totalPagar} etiquetaPeriodo={etiquetaPeriodo} usuario={usuarioActual} config={null} />);
+  };
+
   return (
     <>
-      <CabeceraAdmin titulo="Horas del equipo" onClose={onClose} />
+      <CabeceraAdmin compacta titulo="Horas del equipo" onClose={onClose} />
       <div className="ancho ancho-admin" style={{ ...styles.menuScroll, paddingBottom: 40, display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={nota}>Cada persona marca su entrada y su salida desde su menú (<b>Mi cuenta → Mis horas</b>), a su hora: no depende de abrir ni cerrar caja. Aquí ves las horas, corriges olvidos y anotas las horas extra.</div>
 
         {/* Quién está trabajando ahora */}
         <div style={caja}>
-          <div style={etiqueta}>TRABAJANDO AHORA</div>
+          <div style={{ ...etiqueta, display: "flex", alignItems: "center", gap: 2 }}>TRABAJANDO AHORA
+            <InfoTip titulo="Cómo se marcan las horas">Cada persona marca su entrada y su salida desde su menú (<b>Mi cuenta → Mis horas</b>), a su hora: no depende de abrir ni cerrar caja. Aquí ves las horas, corriges olvidos y anotas las horas extra.</InfoTip>
+          </div>
           {trabajandoAhora.length === 0 ? <div style={{ ...nota, marginTop: 4 }}>Nadie ha marcado entrada.</div> : trabajandoAhora.map((r) => (
             <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: "1px solid var(--c-ede7d8-o)", marginTop: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -157,20 +171,22 @@ export function HorasEquipo({ equipo = [], usuarioActual, onClose }) {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <div style={caja}>
             <div style={etiqueta}>HORAS DEL EQUIPO</div>
-            <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{arbol === null ? "…" : minutosLegible(totalMin)}</div>
+            <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{arbol === null ? "—" : minutosLegible(totalMin)}</div>
           </div>
           <div style={caja}>
             <div style={etiqueta}>HORAS EXTRA</div>
-            <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: "var(--c-b98a2e-t)" }}>{arbol === null ? "…" : minutosLegible(totalExtra)}</div>
+            <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: "var(--c-b98a2e-t)" }}>{arbol === null ? "—" : minutosLegible(totalExtra)}</div>
           </div>
         </div>
 
         <div style={{ ...caja, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
           <div>
-            <div style={etiqueta}>NÓMINA DEL PERÍODO (A PAGAR)</div>
-            <div style={{ fontSize: 24, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{arbol === null || tarifas === null ? "…" : money(totalPagar)}</div>
+            <div style={{ ...etiqueta, display: "flex", alignItems: "center", gap: 2 }}>NÓMINA DEL PERÍODO (A PAGAR)
+              <InfoTip titulo="Cómo sale la nómina">Los pesos salen de las tarifas que pones por persona (toca la persona y luego «Tarifas»). La app no calcula recargos de ley: sirve de base para liquidar. El turno cuenta en el día en que la persona entró. Solo suma turnos con salida marcada.</InfoTip>
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{arbol === null || tarifas === null ? "—" : money(totalPagar)}</div>
           </div>
-          <div style={{ ...nota, fontSize: 12, textAlign: "right", maxWidth: 190 }}>Lo que se debe por los turnos con salida marcada.</div>
+          
         </div>
 
         {/* Personas */}
@@ -249,7 +265,7 @@ export function HorasEquipo({ equipo = [], usuarioActual, onClose }) {
 
         {aviso && <div role="status" style={{ ...nota, color: "var(--c-5b7553-t)", fontWeight: 600 }}>{aviso}</div>}
         <button style={{ ...styles.cancelEditBtn, alignSelf: "flex-start", border: "1px solid var(--btn2-line)" }} disabled={delPeriodo.length === 0} onClick={bajar}><Download size={14} /> Descargar para Excel</button>
-        <div style={{ ...nota, fontSize: 12 }}>Los pesos salen de las tarifas que pones por persona (toca la persona y luego «Tarifas»). La app no calcula recargos de ley: sirve de base para liquidar. El turno cuenta en el día en que la persona entró.</div>
+        <button style={{ ...styles.cancelEditBtn, alignSelf: "flex-start", border: "1px solid var(--btn2-line)" }} disabled={delPeriodo.length === 0} onClick={imprimirPlanilla}><Printer size={14} /> Imprimir / Guardar PDF</button>
       </div>
 
       {editandoTarifa && (

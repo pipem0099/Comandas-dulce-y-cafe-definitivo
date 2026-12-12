@@ -11,12 +11,14 @@ import { styles } from "../estilos.js";
    semana), ¿qué se vende? (productos, categorías, combinaciones) y ¿quién vende? (meseros). Lo que se toca (un día, una categoría, un
    producto) se abre en una hoja encima, sin salir de la pantalla. */
 /* Bloque con título grande y una línea que dice para qué sirve; dentro van las secciones plegables. */
-export function Grupo({ titulo, ayuda, children }) {
+export function Grupo({ titulo, ayuda, resumen, children }) {
+  // Plegable y cerrado al abrir: el dato ganador queda a la vista en el encabezado.
   return (
     <section className="rep-grupo">
-      <h3 className="rep-grupo-titulo">{titulo}</h3>
-      {ayuda && <div className="rep-grupo-ayuda">{ayuda}</div>}
-      {children}
+      <Plegable titulo={titulo} resumen={resumen} estiloTitulo={{ fontSize: 16, fontWeight: 800, color: "var(--c-242019-t)" }} estilo={{ borderTop: "1px solid var(--c-ede7d8-o)", paddingTop: 2 }}>
+        {ayuda && <div className="rep-grupo-ayuda">{ayuda}</div>}
+        {children}
+      </Plegable>
     </section>
   );
 }
@@ -37,7 +39,7 @@ export function SeccionR({ titulo, resumen, nota, inicialAbierto = false, childr
   );
 }
 
-export function ReportesExtra({ rango, pagadas, orders, menu, cuentasBase, ordersBase, historialListo, onVerDia, onAbrirCategoria, mesas, config, usuarioActual, grafico, top5, meseros }) {
+export function ReportesExtra({ rango, pagadas, orders, menu, cuentasBase, ordersBase, historialListo, onVerDia, onAbrirCategoria, mesas, config, usuarioActual, grafico, top5, meseros, resumenes = {} }) {
   // Sin `onVerDia` (caso normal en Análisis), el día se abre en una hoja encima de esta misma pantalla: no se sale del módulo.
   const [diaAbierto, setDiaAbierto] = useState(null);
   const semana = useMemo(() => porDiaSemana(pagadas, orders), [pagadas, orders]);
@@ -55,7 +57,7 @@ export function ReportesExtra({ rango, pagadas, orders, menu, cuentasBase, order
   return (
     <>
       {cmp && (
-        <Grupo titulo="¿Vamos mejor o peor?" ayuda="Este período contra el anterior.">
+        <Grupo resumen={compListo ? `Ventas ${pct(cmp.total.pct)}` : undefined} titulo="¿Vamos mejor o peor?" ayuda="Este período contra el anterior.">
           <SeccionR inicialAbierto titulo={`COMPARADO CON ${cmp.etiquetaB.toUpperCase()}`} resumen={compListo ? `Ventas ${pct(cmp.total.pct)}` : undefined}>
             {!historialListo ? <div style={styles.cajaEmptyText}>Cargando el historial para comparar…</div> : cmp.total.anterior === 0 && cmp.cuentas.anterior === 0 ? (
               <div style={styles.cajaEmptyText}>No hay ventas en ese período para comparar.</div>
@@ -69,7 +71,7 @@ export function ReportesExtra({ rango, pagadas, orders, menu, cuentasBase, order
         </Grupo>
       )}
 
-      <Grupo titulo="¿Cuándo se vende?" ayuda="Las horas y los días con más movimiento.">
+      <Grupo resumen={resumenes.cuando} titulo="¿Cuándo se vende?" ayuda="Las horas y los días con más movimiento.">
         {grafico}
         {hayVentas && dias.length > 1 && (
           <>
@@ -103,7 +105,7 @@ export function ReportesExtra({ rango, pagadas, orders, menu, cuentasBase, order
         )}
       </Grupo>
 
-      <Grupo titulo="¿Qué se vende?" ayuda="Los productos, las categorías y lo que se pide junto.">
+      <Grupo resumen={resumenes.que} titulo="¿Qué se vende?" ayuda="Los productos, las categorías y lo que se pide junto.">
         {top5}
         {cats.length > 0 && (
           <SeccionR titulo="VENTAS POR CATEGORÍA" nota="Toca una categoría para ver los productos que la forman." resumen={`${cats.length} ${cats.length === 1 ? "categoría" : "categorías"} · la mayor: ${cats[0].cat}`}>
@@ -130,7 +132,7 @@ export function ReportesExtra({ rango, pagadas, orders, menu, cuentasBase, order
         )}
       </Grupo>
 
-      <Grupo titulo="¿Quién vende?" ayuda="Lo que vendió cada mesero en el período.">
+      <Grupo resumen={resumenes.quien} titulo="¿Quién vende?" ayuda="Lo que vendió cada mesero en el período.">
         {meseros}
       </Grupo>
     </>
