@@ -12,7 +12,7 @@ export function ParaServirAhora({ paraServirPorMesa, umbralesServir, ahoraServir
       {paraServirPorMesa.map((g) => (
         <div key={g.mesa} className="anim-in" style={styles.paraServirCard}>
           <div className="ms-servir-cabecera">
-            <button style={styles.paraServirMesa} onClick={() => enterMesa(g.mesa)}>{g.nombre} ›</button>
+            <button style={styles.paraServirMesa} onClick={() => { if (!g.pagada) enterMesa(g.mesa); }}>{g.nombre}{g.pagada ? " · pagado" : " ›"}</button>
             <span style={{ fontSize: 12, fontWeight: 700, color: COLOR_NIVEL[nivelEspera(g.ts, umbralesServir, ahoraServir)] }}>pedido {haceCuanto(g.ts, ahoraServir)}</span>
           </div>
           {g.lineas.map((l) => (
