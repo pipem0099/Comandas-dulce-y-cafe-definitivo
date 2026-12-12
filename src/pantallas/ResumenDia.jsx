@@ -62,6 +62,12 @@ export function ResumenDia({ turno, cuentas, config }) {
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     el.animate && el.animate([{ boxShadow: "0 0 0 3px var(--accent)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1400, easing: "ease-out" });
   };
+  // Control del día: lo que se canceló o se regaló durante este turno (sale de las cuentas, que todos los que ven el resumen pueden leer)
+  const enTurno = (ts) => !!ts && ts >= turno.aperturaTs && ts < fin + 1;
+  const canceladasT = (cuentas || []).filter((c) => c.estado === "cancelada" && Number(c.montoCancelado) > 0 && enTurno(c.canceladaTs));
+  const conDescT = (cuentas || []).filter((c) => c.estado === "pagada" && Number(c.descuento && c.descuento.monto) > 0 && enTurno(c.pagadaTs));
+  const montoCanceladas = canceladasT.reduce((s, c) => s + Number(c.montoCancelado), 0);
+  const montoDescuentos = conDescT.reduce((s, c) => s + Number(c.descuento.monto), 0);
   const tieneTarjeta = typeof turno.tarjetaContada === "number" || typeof turno.transferenciaContada === "number";
 
   // El texto sale de la plantilla que se edita en Ajustes → Mensajes de WhatsApp; la persona revisa y toca "Enviar" en WhatsApp.
@@ -168,6 +174,16 @@ export function ResumenDia({ turno, cuentas, config }) {
               {(x.observaciones || x.motivo) && <span style={r.meta}>“{x.observaciones || x.motivo}”</span>}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* 5b) Control: cancelaciones y descuentos del turno */}
+      {(canceladasT.length > 0 || conDescT.length > 0) && (
+        <div style={r.card}>
+          <div style={r.titulo}>CONTROL DEL TURNO</div>
+          <div style={r.ayuda}>Lo que no se cobró: conviene revisar el motivo de cada uno en la bitácora de control.</div>
+          {canceladasT.length > 0 && <L k={`Cuentas canceladas (${canceladasT.length})`} v={money(montoCanceladas)} color={K.rojo} />}
+          {conDescT.length > 0 && <L k={`Cuentas con descuento o cortesía (${conDescT.length})`} v={money(montoDescuentos)} color={K.ambar} />}
         </div>
       )}
 

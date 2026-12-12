@@ -14,6 +14,7 @@ import { styles } from "../estilos.js";
 import { money } from "../logica.js";
 import { dateTimeLabel } from "../utilidades.js";
 import { BitacoraControl } from "./BitacoraControl.jsx";
+import { ResultadoNegocio } from "./ResultadoNegocio.jsx";
 import {
   DIA, DIAS_SEMANA, prepararVentas, rangosComparables, resumenPeriodo, comparar, descomponerVenta, rentabilidad, productosMuertos,
   metricasEmpleados, planificacionSemanal, comprasSugeridas, sugerirPlantillaCostos, precioSugerido,
@@ -531,10 +532,10 @@ export function Analisis({ turnos, equipo, mesas, onDetalle, cuentasVivas, order
     <>
       <CabeceraAdmin titulo="Análisis y reportes" onClose={onClose} />
       <div className="ancho ancho-admin" style={{ ...styles.menuScroll, paddingBottom: 40 }}>
-        <Tabs valor={tab} onChange={setTab} opciones={[["reportes", "Reportes"], ["resumen", "Comparativo"], ["productos", "Productos"], ["perdidas", "Pérdidas"], ["semana", "Semana"], ["costos", "Costos"]]} />
+        <Tabs valor={tab} onChange={setTab} opciones={[["reportes", "Reportes"], ["resultado", "Lo que me queda"], ["resumen", "Comparativo"], ["productos", "Productos"], ["perdidas", "Pérdidas"], ["semana", "Semana"], ["costos", "Costos"]]} />
         {cargandoHistorial && !historialListo && <div className="an-nota suave" style={{ marginBottom: 10 }}>Cargando los últimos 120 días…</div>}
         {errorHistorial && <div className="an-nota rojo" style={{ marginBottom: 10 }}>No se pudo cargar el historial: se muestran solo los últimos días. Revisa tu conexión y vuelve a entrar.</div>}
-        <Transicion clave={tab} indice={["reportes", "resumen", "productos", "perdidas", "semana", "costos"].indexOf(tab)}>
+        <Transicion clave={tab} indice={["reportes", "resultado", "resumen", "productos", "perdidas", "semana", "costos"].indexOf(tab)}>
         {/* Si una pestaña falla al dibujarse, solo esa muestra el aviso; las pestañas y la cabecera siguen. key={tab}: al cambiar de pestaña se reinicia. */}
         <LimiteErrores key={tab} compacto origen={`analisis:${tab}`} texto="esta pestaña">
         {tab === "reportes" && (
@@ -543,6 +544,7 @@ export function Analisis({ turnos, equipo, mesas, onDetalle, cuentasVivas, order
               cuentasParaHistorial={cuentasParaHistorial} ordersParaHistorial={ordersParaHistorial} historialCompleto={historialCompleto} cargarHistorialCompleto={cargarHistorialCompleto} />
           </React.Suspense>
         )}
+        {tab === "resultado" && <ResultadoNegocio ventas={ventas} menu={menu || []} insumos={insumos || []} plantilla={plantilla} turnos={turnos || []} ahora={ahora} />}
         {tab === "resumen" && <Resumen ventas={ventas} ahora={ahora} />}
         {tab === "productos" && <Productos ventas={ventas} menu={menu || []} insumos={insumos || []} plantilla={plantilla} ahora={ahora} onCostos={() => setTab("costos")} />}
         {tab === "perdidas" && <Perdidas ventas={ventas} cuentas={cuentasAnalisis || []} ahora={ahora} usuarioActual={usuarioActual} />}

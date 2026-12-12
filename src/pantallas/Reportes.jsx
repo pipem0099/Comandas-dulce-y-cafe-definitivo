@@ -10,9 +10,11 @@ import { NumeroAnimado } from "../movimiento.jsx";
 import { horaCorta, horasDesdeApertura } from "../horas.js";
 import { styles } from "../estilos.js";
 import { cuentaGranTotal, cuentaOrders, dateTimeLabel, tieneRol } from "../utilidades.js";
+import { pagosDe } from "../dinero.js";
 import { ReportesExtra, SeccionR } from "./ReportesExtra.jsx";
 import { DetalleVentaHoja } from "../componentes/DetalleVentaHoja.jsx";
 import { PanelPropinas } from "./PanelPropinas.jsx";
+import { QuedaDelPeriodo } from "./QuedaDelPeriodo.jsx";
 import { comparativaPeriodo, limitesDeRango, ventasPorHora, ventasPorProducto, productosTop, ventasPorMesero, totalesDelRango } from "../analiticaReportes.js";
 import { prepararVentas, rentabilidad, rangosComparables, resumenPeriodo, comparar } from "../analitica.js";
 
@@ -73,6 +75,21 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
   const canceladasRango = cuentas.filter((c) => c.estado === "cancelada" && (c.montoCancelado || 0) > 0 && c.canceladaTs >= desde && c.canceladaTs < hasta);
   const totalCanceladoRango = canceladasRango.reduce((s, c) => s + (c.montoCancelado || 0), 0);
 
+  // Lo cobrado en el período, separado por cómo pagaron (para liquidar: cuánto entró en efectivo, en transferencias y en tarjeta)
+  const porMetodo = { efectivo: { monto: 0, n: 0 }, transferencia: { monto: 0, n: 0 }, tarjeta: { monto: 0, n: 0 }, otro: { monto: 0, n: 0 } };
+  pagadasRango.forEach((c) => pagosDe(c).forEach((p) => {
+    const k = porMetodo[p.metodoPago] ? p.metodoPago : "otro";
+    porMetodo[k].monto += Number(p.monto) || 0; porMetodo[k].n += 1;
+  }));
+  // Movimientos de caja del período (gastos, pagos a proveedores, retiros, ingresos): mueven el efectivo
+  let salidasCaja = 0, entradasCaja = 0;
+  (turnos || []).forEach((t) => Object.values((t && t.movimientos) || {}).forEach((m) => {
+    if (!m || m.anulado || !(m.ts >= desde && m.ts < hasta)) return;
+    if (m.tipo === "salida") salidasCaja += Number(m.monto) || 0; else if (m.tipo === "entrada") entradasCaja += Number(m.monto) || 0;
+  }));
+  const efectivoEnCaja = porMetodo.efectivo.monto - salidasCaja + entradasCaja;
+  const totalMetodos = Object.values(porMetodo).reduce((s, m) => s + m.monto, 0);
+
   const meserosOrdenados = ventasPorMesero(pagadasRango, orders);
   const [detalleVenta, setDetalleVenta] = useState(null);   // { cat } o { nombre }: categoría o producto abierto en una hoja (no saca de la pantalla)
   const propinasRef = useRef(null);   // lo que muestra el panel de propinas (para el reporte impreso)
@@ -109,6 +126,7 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
           </div>
         )}
       </div>
+      {esAdmin && huboCostosCargados && <QuedaDelPeriodo margen={margenRango} cobertura={rentab.cobertura} turnos={turnos || []} desde={desde} hasta={hasta} ahora={Date.now()} titulo={etiquetaRango ? String(etiquetaRango).toUpperCase() : "GANANCIA"} />}
       {esAdmin && !huboCostosCargados && ventaProductos > 0 && (
         <div className="rep-sin-costo">
           <div className="rep-sin-costo-texto">Agrégale costo a tus productos para ver aquí el margen de este período.</div>
@@ -142,6 +160,30 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
               <span style={{ color: canceladasRango.length > 0 ? "var(--c-c1442d-t)" : undefined }}>Cuentas canceladas sin cobrar ({canceladasRango.length})</span>
               <span style={{ color: canceladasRango.length > 0 ? "var(--c-c1442d-t)" : undefined }}>{money(totalCanceladoRango)}</span>
             </div>
+          </div>
+        </>
+      )}
+
+      {esAdmin && totalMetodos > 0 && (
+        <>
+          <div style={{ ...styles.catLabel, marginTop: 16 }}>LO COBRADO, POR MÉTODO DE PAGO</div>
+          <div style={styles.turnoBox}>
+            {[["efectivo", "Efectivo"], ["transferencia", "Transferencias"], ["tarjeta", "Tarjeta"], ["otro", "Otros"]].filter(([k]) => porMetodo[k].monto > 0 || k !== "otro").map(([k, t]) => (
+              <div key={k} style={styles.subtotalRow}>
+                <span>{t}<span style={{ opacity: 0.6, fontSize: 12.5 }}> · {porMetodo[k].n} {porMetodo[k].n === 1 ? "pago" : "pagos"} · {Math.round((porMetodo[k].monto / totalMetodos) * 100)}%</span></span>
+                <span style={{ fontVariantNumeric: "tabular-nums" }}>{money(porMetodo[k].monto)}</span>
+              </div>
+            ))}
+            <div style={{ ...styles.subtotalRow, ...styles.subtotalRowFinal }}><span>Total cobrado (con propinas)</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(totalMetodos)}</span></div>
+            <div style={{ ...styles.catLabel, margin: "12px 0 2px" }}>DÓNDE ESTÁ LA PLATA</div>
+            <div style={styles.subtotalRow}><span>Efectivo cobrado</span><span>{money(porMetodo.efectivo.monto)}</span></div>
+            <div style={styles.subtotalRow}><span>Salidas de caja (gastos, proveedores, retiros)</span><MontoSigno valor={salidasCaja} signo="−" /></div>
+            {entradasCaja > 0 && <div style={styles.subtotalRow}><span>Ingresos a la caja</span><MontoSigno valor={entradasCaja} signo="+" positivo /></div>}
+            <div style={{ ...styles.subtotalRow, ...styles.subtotalRowFinal }}><span>En la caja (efectivo)</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(efectivoEnCaja)}</span></div>
+            <div style={styles.subtotalRow}><span>En el banco (transferencias)</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(porMetodo.transferencia.monto)}</span></div>
+            <div style={styles.subtotalRow}><span>Por llegar del datáfono (tarjeta)</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(porMetodo.tarjeta.monto)}</span></div>
+            <div style={{ fontSize: 12, opacity: 0.7, padding: "4px 0" }}>El efectivo no cuenta la base con la que se abrió cada caja. La tarjeta es lo cobrado: el banco suele descontar su comisión al abonar.</div>
+            {Math.abs(totalMetodos - totalRango) > 1 && <div style={{ fontSize: 12, opacity: 0.7, padding: "4px 0" }}>Difiere del total vendido en {money(Math.abs(totalMetodos - totalRango))}: cuentas con saldo pendiente o pagos sin registrar.</div>}
           </div>
         </>
       )}

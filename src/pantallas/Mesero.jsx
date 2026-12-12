@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Printer, Plus, Minus, Send, Check, Pencil, Ban, AlertTriangle, Users, ArrowRightLeft, Volume2, VolumeX, MessageSquarePlus, PencilLine, Bike, Phone, MapPin, Search, X, Trash2, Repeat, MoreHorizontal, RotateCcw, Utensils, Link2, CheckCircle2 } from "lucide-react";
 import { avisar } from "../avisos.jsx";
-import { actualizarCuenta, registrarAuditoria } from "../firebase.js";
+import { actualizarCuenta, registrarAuditoria, ahoraServidor } from "../firebase.js";
 import { parcharCuenta, avisarFalloGuardado } from "../cuentasOps.js";
 import { idCuentaNueva } from "../cobros.js";
 import { orderTotal, pagosDe } from "../dinero.js";
@@ -15,7 +15,7 @@ import { Transicion, HojaAcciones } from "../movimiento.jsx";
 import { STATE_META } from "../constantes.js";
 import { styles } from "../estilos.js";
 import { PlanoSalon } from "../pantallas/Mesas.jsx";
-import { NOMBRES_EXTERNOS, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
+import { NOMBRES_EXTERNOS, faltaEntregar, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
 
 import { Hoja } from "../componentes/Hoja.jsx";
 import { ParaServirAhora } from "./mesero/ParaServirAhora.jsx";
@@ -67,6 +67,7 @@ function analizarCambios(antes, despues) {
   return { textos, detalle, items: despues.map((it) => (marcas.has(it.id) ? { ...it, cambioDe: marcas.get(it.id) } : it)) };
 }
 
+const FRECUENTES = "★ Más pedidos";
 export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuentas, usuarioActual, config, mesas, persistMesas, saveOrder, saveOrdersMap, saveCuenta, persistMenu, persistConfig, insumos, ajustarInventario }) {
   // Editar el menú, precios y mesas queda reservado al administrador — un
   // mesero normal no debería poder cambiar precios ni borrar productos.
@@ -127,8 +128,9 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   const timerAvisoListo = useRef(null);
   useEffect(() => () => clearTimeout(timerAvisoListo.current), []);
   useEffect(() => {
-    const misCuentaIds = new Set(cuentas.filter((c) => c.mesero === meseroActual && c.estado === "abierta").map((c) => c.id));
-    const abiertasIds = new Set(cuentas.filter((c) => c.estado === "abierta").map((c) => c.id));
+    const vivaC = (c) => c.estado === "abierta" || faltaEntregar(c, cuentaOrders(orders, c.id));
+    const misCuentaIds = new Set(cuentas.filter((c) => c.mesero === meseroActual && vivaC(c)).map((c) => c.id));
+    const abiertasIds = new Set(cuentas.filter(vivaC).map((c) => c.id));
     const listosAhora = [];
     orders.forEach((o) => {
       if (o.estado === "cancelado" || !abiertasIds.has(o.cuentaId)) return;
@@ -178,8 +180,27 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   const [note, setNote] = useState("");
   const [editingOrderId, setEditingOrderId] = useState(null);
   const [confirmCancelId, setConfirmCancelId] = useState(null);
+  const [motivoCancel, setMotivoCancel] = useState(""); // por qué se cancela una ronda (queda en la bitácora)
   const [justSent, setJustSent] = useState(false);
   const [activeCat, setActiveCat] = useState(null);
+  // Lo más pedido en las últimas 2 semanas (pestaña "★ Más pedidos") y las notas que más se repiten (atajos al anotar un producto)
+  const { masPedidos, notasComunes } = useMemo(() => {
+    const desde = Date.now() - 14 * 86400000;
+    const porProd = {}, porNota = {};
+    orders.forEach((o) => {
+      if (o.estado === "cancelado" || !o.ts || o.ts < desde) return;
+      o.items.forEach((it) => {
+        const id = it.baseId || it.id;
+        porProd[id] = (porProd[id] || 0) + (it.qty || 0);
+        const n = (it.nota || "").trim();
+        if (n && n.length <= 30) porNota[n] = (porNota[n] || 0) + 1;
+      });
+    });
+    const ids = Object.keys(porProd).sort((a, b) => porProd[b] - porProd[a]);
+    const top = ids.map((id) => menu.find((m) => m.id === id)).filter((m) => m && !m.agotado).slice(0, 8);
+    const notas = Object.keys(porNota).sort((a, b) => porNota[b] - porNota[a]).slice(0, 6);
+    return { masPedidos: top, notasComunes: notas };
+  }, [orders, menu]);
   const [search, setSearch] = useState("");
   const [notingItemId, setNotingItemId] = useState(null);
   const [mesaAction, setMesaAction] = useState(null); // 'trasladar' | 'unir'
@@ -277,9 +298,9 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
       const devolver = order.consumo && Object.keys(order.consumo).length > 0 ? order.consumo : null;
       await saveOrder({ ...order, estado: "cancelado", consumo: {}, canceladoTs: Date.now(), canceladoPor: meseroActual, cancelAvisoVisto: false }, devolver);
       const cu = cuentas.find((c) => c.id === order.cuentaId);
-      registrarAuditoria({ accion: "cancelar_pedido", monto: Math.round(orderTotal(order)), motivo: "", cuentaId: order.cuentaId, mesa: order.mesa, responsable: (cu && cu.mesero) || "", uid: usuarioActual.uid, nombre: meseroActual, rol: "mesero" });
+      registrarAuditoria({ accion: "cancelar_pedido", monto: Math.round(orderTotal(order)), motivo: motivoCancel || "", cuentaId: order.cuentaId, mesa: order.mesa, responsable: (cu && cu.mesero) || "", uid: usuarioActual.uid, nombre: meseroActual, rol: "mesero" });
     }
-    setConfirmCancelId(null);
+    setConfirmCancelId(null); setMotivoCancel("");
     if (editingOrderId === orderId) resetDraft();
   };
 
@@ -400,6 +421,11 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
     if (nuevos.length === 0) { setConfirmCancelId(order.id); return; } // era lo único del pedido: se pide confirmar la cancelación
     setLineaAbierta(null);
     const { dif } = await aplicarEdicion(order, nuevos, order.nota || "");
+    {
+      const cu = cuentas.find((c) => c.id === order.cuentaId);
+      const unidades = accion === "menos" ? 1 : pendientes;
+      registrarAuditoria({ accion: accion === "cambiar" ? "cambiar_producto" : "quitar_producto", monto: Math.round(precioUnitario(it, it.mods || []) * unidades) || 0, motivo: texto, cuentaId: order.cuentaId, mesa: order.mesa, responsable: (cu && cu.mesero) || "", uid: usuarioActual.uid, nombre: meseroActual, rol: "mesero" });
+    }
     vibrar(12);
     avisar({
       texto, detalle: "cocina ya fue avisada", tipo: "info",
@@ -465,7 +491,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
           if (!cuenta) { avisarFalloGuardado(); return; } // no se pudo abrir: no se envía nada (y no se descuenta inventario)
         }
         const consumo = consumoDeItems(items, menu);
-        const order = { id: uid(), mesa: mesaNum, cuentaId: cuenta.id, items, nota: note.trim(), estado: "pendiente", ts: Date.now(), tipo: cuenta.tipo || "mesa", consumo, ...(variosPisos ? { pisoOrigen: pisoDeMesaId(mesas, mesaNum, config) || pisoVista } : {}) };
+        const order = { id: uid(), mesa: mesaNum, cuentaId: cuenta.id, items, nota: note.trim(), estado: "pendiente", ts: ahoraServidor(), tipo: cuenta.tipo || "mesa", consumo, ...(variosPisos ? { pisoOrigen: pisoDeMesaId(mesas, mesaNum, config) || pisoVista } : {}) };
         await saveOrder(order, Object.keys(consumo).length > 0 ? negar(consumo) : null); // pedido + inventario en una sola escritura
         imprimirPedidoNuevo(order); // si este equipo tiene la opción activa: sale la comanda al instante (con o sin internet)
         vibrar(30);
@@ -479,11 +505,11 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
     }
   };
 
-  const crearExterno = async ({ tipo, cliente, costoEnvio }) => {
+  const crearExterno = async ({ tipo, cliente, costoEnvio, entregaMin = 0 }) => {
     const mesaId = `ext-${uid()}`;
     const hoy = dayKey(Date.now());
     const n = cuentas.filter((c) => c.tipo === tipo && dayKey(c.ts) === hoy).length + 1;
-    const cuenta = { id: uid(), mesa: mesaId, tipo, cliente: { ...cliente, nombre: cliente.nombre || `#${n}` }, costoEnvio, ts: Date.now(), estado: "abierta", mesero: meseroActual };
+    const cuenta = { id: uid(), mesa: mesaId, tipo, cliente: { ...cliente, nombre: cliente.nombre || `#${n}` }, costoEnvio, ts: Date.now(), estado: "abierta", mesero: meseroActual, ...(entregaMin > 0 ? { entregaPara: ahoraServidor() + entregaMin * 60000 } : {}) };
     NOMBRES_EXTERNOS[mesaId] = etiquetaExterna(cuenta);
     await saveCuenta(cuenta);
     setNuevoExterno(null);
@@ -741,15 +767,20 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                           {puedeModificar && confirmCancelId !== o.id && (
                             <div style={styles.miniTicketActions}>
                               <button className="toque44" style={styles.iconBtn} onClick={() => startEdit(o)} title="Modificar"><Pencil size={13} /></button>
-                              {!hayServidos && <button className="toque44" style={{ ...styles.iconBtn, color: "var(--c-c1442d-t)" }} onClick={() => setConfirmCancelId(o.id)} title="Cancelar"><Ban size={13} /></button>}
+                              {!hayServidos && <button className="toque44" style={{ ...styles.iconBtn, color: "var(--c-c1442d-t)" }} onClick={() => { setMotivoCancel(""); setConfirmCancelId(o.id); }} title="Cancelar"><Ban size={13} /></button>}
                             </div>
                           )}
                         </div>
                         {confirmCancelId === o.id && (
                           <div role="alertdialog" aria-label="Confirmar cancelar la ronda" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 10px", borderRadius: 10, border: "1px solid var(--c-c1442d-t)", background: "var(--btn2-bg)" }}>
-                            <span style={{ flex: "1 1 120px", fontSize: 13.5, fontWeight: 600, color: "var(--c-c1442d-t)" }}>¿Cancelar esta ronda?</span>
-                            <button className="toque44" style={styles.confirmYes} onClick={() => cancelarPedido(o.id)}>Sí, cancelar</button>
-                            <button className="toque44" style={styles.confirmNo} onClick={() => setConfirmCancelId(null)}>No</button>
+                            <span style={{ flex: "1 1 100%", fontSize: 13.5, fontWeight: 600, color: "var(--c-c1442d-t)" }}>¿Cancelar esta ronda? Elige el motivo:</span>
+                            <div style={{ flex: "1 1 100%", display: "flex", flexWrap: "wrap", gap: 6 }}>
+                              {["Error al tomar el pedido", "El cliente cambió de opinión", "Tardó mucho", "Otro"].map((m) => (
+                                <button key={m} className="toque44" aria-pressed={motivoCancel === m} style={{ ...styles.mesaPickerBtn, ...(motivoCancel === m ? { background: "var(--seg-on-bg)", color: "var(--seg-on-fg)" } : {}) }} onClick={() => setMotivoCancel(m)}>{m}</button>
+                              ))}
+                            </div>
+                            <button className="toque44" disabled={!motivoCancel} style={{ ...styles.confirmYes, ...(motivoCancel ? {} : { opacity: 0.45 }) }} onClick={() => cancelarPedido(o.id)}>Sí, cancelar</button>
+                            <button className="toque44" style={styles.confirmNo} onClick={() => { setConfirmCancelId(null); setMotivoCancel(""); }}>No</button>
                           </div>
                         )}
                         {o.items.map((it, idx) => {
@@ -825,8 +856,8 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
           </div>
           {!search.trim() && (
             <Segmentado ariaLabel="Categoría" style={styles.catPills}>
-              {categories.map((cat) => {
-                const qtyInCat = menu.filter((m) => m.cat === cat).reduce((s, m) => s + (draft[m.id]?.qty || 0), 0);
+              {(masPedidos.length >= 3 ? [FRECUENTES, ...categories] : categories).map((cat) => {
+                const qtyInCat = (cat === FRECUENTES ? masPedidos : menu.filter((m) => m.cat === cat)).reduce((s, m) => s + (draft[m.id]?.qty || 0), 0);
                 const isActive = (activeCat || categories[0]) === cat;
                 return (
                   <button key={cat} role="tab" aria-selected={isActive} style={{ ...styles.catPill, ...(isActive ? styles.catPillActive : {}) }} onClick={() => setActiveCat(cat)}>
@@ -842,7 +873,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
         <div className="ancho pedido-rejilla" style={{ ...styles.menuScroll, flex: "none", overflowY: "visible" }}>
           {(search.trim()
             ? menu.filter((m) => m.name.toLowerCase().includes(search.trim().toLowerCase()))
-            : menu.filter((m) => m.cat === (activeCat || categories[0]))
+            : activeCat === FRECUENTES && masPedidos.length >= 3 ? masPedidos : menu.filter((m) => m.cat === (activeCat === FRECUENTES ? categories[0] : (activeCat || categories[0])))
           ).map((item) => {
             const conOpc = tieneOpciones(item);
             const d = draft[item.id];
@@ -889,6 +920,13 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                           onKeyDown={(e) => { if (e.key === "Enter") setNotingItemId(null); }}
                         />
                         <button style={styles.notaListoBtn} onMouseDown={(e) => e.preventDefault()} onClick={() => setNotingItemId(null)}><Check size={16} /> Listo</button>
+                        {notasComunes.length > 0 && (
+                          <div style={{ flexBasis: "100%", display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "flex-end", marginTop: 6 }}>
+                            {notasComunes.map((n) => (
+                              <button key={n} type="button" className="toque44" onMouseDown={(e) => e.preventDefault()} onClick={() => setItemNota(item.id, n)} style={{ ...styles.notaBtn, ...(d.nota === n ? styles.notaBtnOn : {}) }}>{n}</button>
+                            ))}
+                          </div>
+                        )}
                       </>
                     ) : (
                       <button style={{ ...styles.notaBtn, ...(d.nota ? styles.notaBtnOn : {}) }} onClick={() => setNotingItemId(item.id)}>
@@ -946,7 +984,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   const paraServirPorMesa = (() => {
     const grupos = [];
     cuentas
-      .filter((c) => c.estado === "abierta")
+      .filter((c) => c.estado === "abierta" || faltaEntregar(c, cuentaOrders(orders, c.id)))
       .forEach((c) => {
         const mia = c.mesero === meseroActual;
         const lineas = [];
@@ -959,7 +997,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
             if (n > 0) lineas.push({ orderId: o.id, idx, nombre: itemNombre(it), n, faltan: it.qty - itemListos(o, it), ts: o.ts, desde: traspasoAqui ? nombrePiso(config, pisoPrepDeLinea(it, config)) : null, de: mia ? null : c.mesero });
           });
         });
-        if (lineas.length > 0) grupos.push({ mesa: c.mesa, externa: esExterna(c), nombre: mesaNombre(mesas, c.mesa), lineas: lineas.sort((a, b) => a.ts - b.ts), ts: Math.min(...lineas.map((l) => l.ts)) });
+        if (lineas.length > 0) grupos.push({ mesa: c.mesa, externa: esExterna(c), pagada: c.estado === "pagada", nombre: mesaNombre(mesas, c.mesa), lineas: lineas.sort((a, b) => a.ts - b.ts), ts: Math.min(...lineas.map((l) => l.ts)) });
       });
     return grupos.sort((a, b) => a.ts - b.ts);
   })();

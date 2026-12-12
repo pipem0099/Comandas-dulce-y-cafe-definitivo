@@ -1,0 +1,80 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { subscribeShared } from "../firebase.js";
+import { aplanar } from "../horasTrabajo.js";
+import { resultadoDelPeriodo } from "../resultado.js";
+import { inicioDia } from "../analitica.js";
+import { money } from "../logica.js";
+
+/* «Lo que me queda»: ventas − costo de productos − nómina − gastos, por día, semana o mes. Solo administración.
+   Todo el cálculo vive en src/resultado.js (con pruebas); aquí solo se dibuja. */
+const C = { texto: "var(--c-242019-t)", suave: "var(--c-8a8272-t)", rojo: "var(--c-c1442d-t)", verde: "var(--pago-ok)", oro: "var(--c-b98a2e-t)", borde: "var(--c-e4dfce-o)", fondo: "var(--c-fffdf8-b)" };
+const PERIODOS = [["hoy", "Hoy"], ["semana", "Semana"], ["mes", "Mes"], ["pasado", "Mes pasado"]];
+
+function rangoDe(clave, ahora) {
+  const hoy = inicioDia(ahora);
+  if (clave === "hoy") return [hoy, ahora + 1];
+  if (clave === "semana") { const d = new Date(hoy); const dif = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dif); return [d.getTime(), ahora + 1]; } // lunes a hoy
+  const f = new Date(hoy);
+  if (clave === "mes") { f.setDate(1); return [f.getTime(), ahora + 1]; }
+  f.setDate(1); const fin = f.getTime(); f.setMonth(f.getMonth() - 1); return [f.getTime(), fin];
+}
+
+function Fila({ a, b, sub, color, fuerte, menos }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "9px 0", borderTop: `1px solid ${C.borde}`, fontSize: fuerte ? 16 : 14.5 }}>
+      <span style={{ flex: 1, minWidth: 0, color: fuerte ? C.texto : "var(--c-5c5648-t)", fontWeight: fuerte ? 700 : 500 }}>{menos ? "− " : ""}{a}{sub ? <span style={{ display: "block", fontSize: 12, color: C.suave, fontWeight: 400 }}>{sub}</span> : null}</span>
+      <span style={{ color: color || C.texto, fontWeight: fuerte ? 800 : 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{money(b)}</span>
+    </div>
+  );
+}
+
+export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, ahora }) {
+  const [clave, setClave] = useState("mes");
+  const [arbolHoras, setArbolHoras] = useState(null);
+  const [tarifas, setTarifas] = useState(null);
+  useEffect(() => subscribeShared("horasTrabajo", {}, setArbolHoras), []);
+  useEffect(() => subscribeShared("tarifasPersonal", {}, setTarifas), []);
+  const [desde, hasta] = rangoDe(clave, ahora);
+  const listo = arbolHoras !== null && tarifas !== null;
+  const registros = useMemo(() => aplanar(arbolHoras), [arbolHoras]);
+  const r = useMemo(() => resultadoDelPeriodo({ ventas, menu, insumos, plantilla, turnos, registrosHoras: registros, tarifas: tarifas || {}, desde, hasta, ahora }), [ventas, menu, insumos, plantilla, turnos, registros, tarifas, desde, hasta, ahora]);
+
+  return (
+    <>
+      <div role="tablist" aria-label="Período" style={{ display: "flex", background: "var(--c-ede7d8-b)", borderRadius: 12, padding: 3, gap: 2, marginBottom: 12 }}>
+        {PERIODOS.map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={clave === k} onClick={() => setClave(k)} style={{ flex: 1, padding: "9px 4px", border: "none", borderRadius: 9, background: clave === k ? C.fondo : "transparent", color: clave === k ? C.texto : "var(--c-5c5648-t)", fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: clave === k ? "0 1px 3px rgba(0,0,0,.18)" : "none" }}>{t}</button>
+        ))}
+      </div>
+
+      <div style={{ background: C.fondo, border: `1px solid ${C.borde}`, borderRadius: 14, padding: "14px 16px", marginBottom: 12 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: C.suave, letterSpacing: 0.5 }}>LO QUE ME QUEDA</div>
+        <div style={{ fontSize: 30, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: !listo ? C.suave : r.quedan >= 0 ? C.verde : C.rojo }}>{listo ? money(r.quedan) : "…"}</div>
+        {listo && r.quedaPct !== null && <div style={{ fontSize: 13, color: C.suave }}>{Math.round(r.quedaPct)}% de lo vendido</div>}
+      </div>
+
+      <div style={{ background: C.fondo, border: `1px solid ${C.borde}`, borderRadius: 14, padding: "6px 16px 10px", marginBottom: 12 }}>
+        <Fila a="Ventas (sin propinas, con descuentos)" b={r.ventas} />
+        <Fila menos a="Costo de los productos vendidos" b={r.costoProductos} sub={r.ventas > 0 ? `${Math.round(r.cobertura * 100)}% de lo vendido tiene costo anotado` : undefined} />
+        <Fila a="Margen sobre productos" b={r.margenProductos} fuerte />
+        <Fila menos a="Nómina del período" b={r.nomina} sub="turnos con salida marcada" />
+        <Fila menos a="Gastos del negocio" b={r.gastos} sub={r.cuantosGastos > 0 ? `${r.cuantosGastos} anotados en caja` : "los que anotas en la caja como «Gasto del negocio»"} />
+        <Fila a="Lo que me queda" b={r.quedan} fuerte color={r.quedan >= 0 ? C.verde : C.rojo} />
+      </div>
+
+      {listo && r.ventas > 0 && r.cobertura < 0.9 && (
+        <div className="an-nota" style={{ color: C.oro, marginBottom: 8 }}>Solo el {Math.round(r.cobertura * 100)}% de lo vendido tiene costo. Lo que te queda puede ser MENOR de lo que ves aquí. Anota los costos en la pestaña Costos.</div>
+      )}
+      {listo && r.personasSinTarifa > 0 && (
+        <div className="an-nota" style={{ color: C.oro, marginBottom: 8 }}>{r.personasSinTarifa} {r.personasSinTarifa === 1 ? "persona trabajó pero no tiene" : "personas trabajaron pero no tienen"} tarifa: su pago cuenta como $0. Ponla en Horas del equipo → la persona → Tarifas.</div>
+      )}
+      {listo && r.turnosSinSalida > 0 && (
+        <div className="an-nota" style={{ color: C.oro, marginBottom: 8 }}>{r.turnosSinSalida} {r.turnosSinSalida === 1 ? "turno no tiene" : "turnos no tienen"} la salida marcada y no {r.turnosSinSalida === 1 ? "suma" : "suman"} a la nómina todavía.</div>
+      )}
+      {listo && r.trabajandoAhora > 0 && clave !== "pasado" && (
+        <div className="an-nota suave" style={{ marginBottom: 8 }}>{r.trabajandoAhora} {r.trabajandoAhora === 1 ? "persona sigue trabajando" : "personas siguen trabajando"}: su pago entra cuando marque la salida.</div>
+      )}
+      <div className="an-nota suave">No incluye arriendo, servicios ni impuestos (la app no los conoce). Los pagos a proveedores y los retiros tampoco se restan: las compras ya están en el costo de los productos y un retiro no es un gasto. La nómina usa las tarifas que pusiste, sin recargos de ley.</div>
+    </>
+  );
+}
