@@ -20,6 +20,7 @@ export function HojaTurno({ persona, turno, otros, onGuardar, onBorrar, onCerrar
   const [salida, setSalida] = useState(turno && turno.salidaTs ? hhmm(turno.salidaTs) : "");
   const [tipo, setTipo] = useState((turno && turno.tipo) || "normal");
   const [extraMin, setExtraMin] = useState((turno && turno.extraMin) || 0);
+  const [festivo, setFestivo] = useState(!!(turno && turno.festivo));
   const [txt, setTxt] = useState((turno && turno.nota) || "");
   const [confirmaBorrar, setConfirmaBorrar] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -40,6 +41,7 @@ export function HojaTurno({ persona, turno, otros, onGuardar, onBorrar, onCerrar
     delete r.id; // el id es la llave del registro, no un campo
     if (salidaTs) r.salidaTs = salidaTs; else delete r.salidaTs;
     if (extraEfectivo > 0) r.extraMin = extraEfectivo; else delete r.extraMin;
+    if (festivo) r.festivo = true; else delete r.festivo;
     if (txt.trim()) r.nota = txt.trim().slice(0, 200); else delete r.nota;
     const ok = await onGuardar(r, turno && turno.id);
     setGuardando(false);
@@ -90,6 +92,11 @@ export function HojaTurno({ persona, turno, otros, onGuardar, onBorrar, onCerrar
               <button style={{ ...styles.stepBtn, ...styles.stepBtnPlus }} disabled={!salidaTs || extraEfectivo + 30 > trabajados} aria-label="Media hora extra más" onClick={() => setExtraMin(extraEfectivo + 30)}><Plus size={14} /></button>
             </div>
           </div>
+
+          <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, cursor: "pointer", fontSize: 14, color: "var(--c-242019-t)" }}>
+            <input type="checkbox" checked={festivo} onChange={(e) => setFestivo(e.target.checked)} style={{ width: 20, height: 20 }} />
+            <span><b>Día festivo</b><span style={{ display: "block", fontSize: 12, color: "var(--c-8a8272-t)" }}>Se paga como domingo. Los domingos ya cuentan solos.</span></span>
+          </label>
 
           <div>
             <div style={etiqueta}>NOTA (OPCIONAL)</div>
