@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { KeyRound, ArrowRightLeft, Eye, EyeOff, AlertCircle, ArrowRight } from "lucide-react";
 
 import { saveRecord, updateShared, subscribeShared, iniciarSesion, enviarCorreoCambioClave, crearCuentaPropietaria, reenviarVerificacion, sesionVerificada } from "../firebase.js";
@@ -132,11 +133,11 @@ export function InicioSesion() {
       </div>
       {error && <div style={a.error}><AlertCircle size={15} /> <span>{error}</span></div>}
       {info && <div style={a.info}>{info}</div>}
-      <button style={{ ...a.boton, opacity: !listo || enviando ? 0.5 : 1 }} disabled={!listo || enviando} onClick={esCrear ? crear : entrar}>
+      <BotonAsync cargando="Creando…" style={{ ...a.boton, opacity: !listo || enviando ? 0.5 : 1 }} disabled={!listo || enviando} onClick={esCrear ? crear : entrar}>
         {enviando ? "Un momento…" : esCrear ? "Crear cuenta" : "Entrar"} {!enviando && <ArrowRight size={17} />}
-      </button>
+      </BotonAsync>
       <div style={a.enlaces}>
-        {!esCrear && <button style={a.enlace} onClick={olvide}>¿Olvidaste tu clave?</button>}
+        {!esCrear && <BotonAsync cargando="Enviando…" style={a.enlace} onClick={olvide}>¿Olvidaste tu clave?</BotonAsync>}
         {puedeCrear && (
           <button style={a.enlace} onClick={() => cambiarModo(esCrear ? "entrar" : "crear")}>
             {esCrear ? "Ya tengo cuenta" : "Configurar este negocio por primera vez"}
@@ -198,8 +199,8 @@ export function SinAcceso({ sesion, perfil, onSalir }) {
       {faltaVerificar && (
         <>
           <div style={a.texto}>Antes de continuar confirma tu correo <b style={{ color: "#ECEFF3" }}>{sesion.email}</b>: te enviamos un mensaje con un enlace. Ábrelo y luego toca el botón.</div>
-          <button style={a.boton} onClick={yaVerifique}>Ya verifiqué mi correo</button>
-          <button style={a.enlace} onClick={reenviar}>Reenviar el correo</button>
+          <BotonAsync cargando="Verificando…" style={a.boton} onClick={yaVerifique}>Ya verifiqué mi correo</BotonAsync>
+          <BotonAsync cargando="Enviando…" style={a.enlace} onClick={reenviar}>Reenviar el correo</BotonAsync>
           {avisoCorreo && <div style={a.info}>{avisoCorreo}</div>}
         </>
       )}

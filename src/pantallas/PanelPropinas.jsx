@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { Wallet, ChevronDown, Undo2 } from "lucide-react";
 import { Hoja } from "../componentes/Hoja.jsx";
 import { Despliegue } from "../componentes/Comunes.jsx";
@@ -75,10 +76,10 @@ function HojaReparto({ pendientes, total, equipo, etiqueta, desde, hasta, usuari
           {error && <div role="alert" style={{ fontSize: 13, color: rojo }}>{error}</div>}
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" style={{ ...pill, flex: 1, minHeight: 46 }} onClick={cerrar} disabled={trabajando}>Cancelar</button>
-            <button type="button" data-atajo="confirmar" disabled={lineas.length === 0 || trabajando} onClick={() => confirmar(cerrar)}
+            <BotonAsync cargando="Guardando…" type="button" data-atajo="confirmar" disabled={lineas.length === 0 || trabajando} onClick={() => confirmar(cerrar)}
               style={{ ...pillOn, flex: 2, minHeight: 46, opacity: lineas.length === 0 || trabajando ? 0.45 : 1 }}>
               {trabajando ? "Guardando…" : lineas.length === 0 ? "Elige a quién" : `Repartir ${money(total)}${lineas.length > 1 ? ` entre ${lineas.length}` : ""}`}
-            </button>
+            </BotonAsync>
           </div>
           <div style={{ ...nota, fontSize: 12.5 }}>Queda guardado con tu nombre y la fecha. Cada persona verá lo suyo en «Mis propinas». Si te equivocas, puedes anular el reparto y esas propinas vuelven a quedar pendientes.</div>
         </>
@@ -318,7 +319,7 @@ export function PanelPropinas({ cuentasRango, cuentasTodas, turnos, equipo, usua
               <div style={nota}>Esas propinas vuelven a quedar pendientes y a cada persona se le marca como anulado. Úsalo solo si te equivocaste.</div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button type="button" style={{ ...pill, flex: 1, minHeight: 46 }} onClick={cerrar}>No, dejarlo</button>
-                <button type="button" style={{ ...pill, flex: 1, minHeight: 46, background: rojo, color: "#fff", border: "none" }} onClick={() => { cerrar(); confirmarAnular(); }}>Sí, anular</button>
+                <BotonAsync cargando="Guardando…" type="button" style={{ ...pill, flex: 1, minHeight: 46, background: rojo, color: "#fff", border: "none" }} onClick={() => { cerrar(); return confirmarAnular(); }}>Sí, anular</BotonAsync>
               </div>
             </>
           )}

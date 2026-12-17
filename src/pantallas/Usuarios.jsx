@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { Plus, UserCircle2, UserPlus, ShieldCheck, ChevronUp, ChevronDown } from "lucide-react";
 
 import { subscribeCollection, saveRecord, updateRecord, deleteRecord, updateShared, enviarCorreoCambioClave, crearCuentaEmpleado } from "../firebase.js";
@@ -141,11 +142,11 @@ export function GestionUsuarios({ config, persistConfig, usuarioActual }) {
                 {ROLES_ORDEN.map((r) => {
                   const bloqueado = u.propietario && r === "admin"; // el propietario siempre es admin
                   return (
-                    <button
+                    <BotonAsync cargando=""
                       key={r} disabled={bloqueado} title={bloqueado ? "El propietario siempre es administrador" : undefined}
                       style={{ ...styles.rolPillSmall, ...(tieneRol(u, r) ? styles.rolPillActive : {}), ...(bloqueado ? { opacity: 0.6, cursor: "not-allowed" } : {}) }}
                       onClick={() => toggleRolUsuario(u, r)}
-                    >{rolLabel(r)}</button>
+                    >{rolLabel(r)}</BotonAsync>
                   );
                 })}
               </div>
@@ -158,7 +159,7 @@ export function GestionUsuarios({ config, persistConfig, usuarioActual }) {
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button style={styles.cancelEditBtn} onClick={() => setConfirmEliminar(null)}>Cancelar</button>
-                <button style={{ ...styles.addItemBtn, flex: 1 }} onClick={() => eliminar(u)}>Sí, eliminar</button>
+                <BotonAsync cargando="Eliminando…" style={{ ...styles.addItemBtn, flex: 1 }} onClick={() => eliminar(u)}>Sí, eliminar</BotonAsync>
               </div>
             </div>
           )}
@@ -169,7 +170,7 @@ export function GestionUsuarios({ config, persistConfig, usuarioActual }) {
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button style={styles.cancelEditBtn} onClick={() => setConfirmTransfer(null)}>Cancelar</button>
-                <button style={{ ...styles.addItemBtn, flex: 1 }} onClick={() => transferir(u)}>Sí, transferir</button>
+                <BotonAsync cargando="Transfiriendo…" style={{ ...styles.addItemBtn, flex: 1 }} onClick={() => transferir(u)}>Sí, transferir</BotonAsync>
               </div>
             </div>
           )}
@@ -197,7 +198,7 @@ export function GestionUsuarios({ config, persistConfig, usuarioActual }) {
         {exito && <div style={{ ...styles.closeConfirmText, color: "var(--c-5b7553-t)", fontWeight: 600 }}>{exito}</div>}
         <div style={{ display: "flex", gap: 8 }}>
           <button style={styles.cancelEditBtn} onClick={() => { setCrearAbierto(false); setError(""); setExito(""); }}>Cerrar</button>
-          <button style={{ ...styles.addItemBtn, flex: 1, opacity: creando ? 0.5 : 1 }} disabled={creando} onClick={crear}><Plus size={15} /> {creando ? "Creando…" : "Crear cuenta"}</button>
+          <BotonAsync cargando="Creando…" style={{ ...styles.addItemBtn, flex: 1, opacity: creando ? 0.5 : 1 }} disabled={creando} onClick={crear}><Plus size={15} /> {creando ? "Creando…" : "Crear cuenta"}</BotonAsync>
         </div>
       </div>
 
@@ -209,7 +210,7 @@ export function GestionUsuarios({ config, persistConfig, usuarioActual }) {
           <div style={{ ...styles.catLabel, marginTop: 16 }}>PIN ANTIGUOS</div>
           <div style={styles.turnoBox}>
             <div style={styles.closeConfirmText}>Todavía hay {config.usuarios.length} usuario(s) del sistema anterior con su PIN guardado en la base. Ya no se usan para entrar. Cuando termines de crear las cuentas nuevas, bórralos.</div>
-            <button style={styles.addItemBtn} onClick={async () => { await persistConfig({ ...config, usuarios: [], auditLog: [registrar("Borró los PIN del sistema anterior"), ...auditLog].slice(0, 500) }); }}>Borrar PIN antiguos</button>
+            <BotonAsync cargando="Guardando…" style={styles.addItemBtn} onClick={async () => { await persistConfig({ ...config, usuarios: [], auditLog: [registrar("Borró los PIN del sistema anterior"), ...auditLog].slice(0, 500) }); }}>Borrar PIN antiguos</BotonAsync>
           </div>
         </>
       )}

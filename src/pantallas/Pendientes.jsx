@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { createPortal } from "react-dom";
 import { Search, X, Clock, Check, AlertTriangle, Phone, Download, Ban } from "lucide-react";
 import { styles } from "../estilos.js";
@@ -250,9 +251,9 @@ function DetalleDeuda({ deuda, esAdmin, turnoAbierto, usuarioActual, onCerrar })
                   {montoNum > deuda.saldo && <div style={styles.diferenciaBox}>El abono no puede ser mayor al saldo ({money(deuda.saldo)}).</div>}
                 </>
               )}
-              <button style={{ ...styles.sendBtn, opacity: turnoAbierto && valido && !procesando ? 1 : 0.4 }} disabled={!turnoAbierto || !valido || procesando} onClick={cobrar}>
+              <BotonAsync cargando="Cobrando…" style={{ ...styles.sendBtn, opacity: turnoAbierto && valido && !procesando ? 1 : 0.4 }} disabled={!turnoAbierto || !valido || procesando} onClick={cobrar}>
                 <Check size={15} /> {procesando ? "Guardando…" : reintento ? `Reintentar cobro de ${money(aCobrar)}` : quedaria === 0 ? `Cobrar ${money(aCobrar)} y saldar` : `Registrar abono de ${money(aCobrar)} (quedan ${money(quedaria)})`}
-              </button>
+              </BotonAsync>
               {esAdmin && !reintento && (
                 <button style={{ ...styles.cancelEditBtn, color: "var(--c-5c5648-t)" }} onClick={() => setCondonando(true)}><Ban size={14} /> Condonar esta deuda…</button>
               )}
@@ -263,7 +264,7 @@ function DetalleDeuda({ deuda, esAdmin, turnoAbierto, usuarioActual, onCerrar })
             <>
               <div style={styles.warnBanner}><AlertTriangle size={14} /> Se perdonan {money(deuda.saldo)} y la deuda queda cerrada. Esto queda registrado con tu nombre.</div>
               <input autoFocus style={styles.editInput} placeholder="Motivo (obligatorio)" maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") condonar(); }} />
-              <button style={{ ...styles.sendBtn, opacity: motivo.trim() && !procesando ? 1 : 0.4 }} disabled={!motivo.trim() || procesando} onClick={condonar}>{procesando ? "Guardando…" : `Condonar ${money(deuda.saldo)}`}</button>
+              <BotonAsync cargando="Guardando…" style={{ ...styles.sendBtn, opacity: motivo.trim() && !procesando ? 1 : 0.4 }} disabled={!motivo.trim() || procesando} onClick={condonar}>{procesando ? "Guardando…" : `Condonar ${money(deuda.saldo)}`}</BotonAsync>
               <button style={styles.cancelEditBtn} onClick={() => { setCondonando(false); setMotivo(""); }}>Volver</button>
             </>
           )}

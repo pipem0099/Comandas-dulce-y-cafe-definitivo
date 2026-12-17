@@ -6,6 +6,9 @@ import { ResumenDia } from "./ResumenDia.jsx";
 import { styles } from "../estilos.js";
 import { mesaNombre, timeLabel } from "../utilidades.js";
 import { money } from "../logica.js";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
+import { useTurnosActivos, AvisoTurnosActivos } from "./TurnosActivos.jsx";
+import { avisar } from "../avisos.jsx";
 
 /*
  * Cierre del turno (arqueo) en hoja flotante: la misma presentación que el cobro y la entrega de caja.
@@ -39,6 +42,12 @@ export function HojaCierreTurno({
   const [entiendo, setEntiendo] = useState(false);   // el cajero debe reconocer que hay mesas sin cobrar antes de contar
   const bloqueado = !esAdmin && mesasAbiertas.length > 0 && !entiendo;
   const puedeConfirmar = todoCuadra || !!observaciones.trim();
+  const activos = useTurnosActivos(esAdmin);
+  const conTurnos = activos.lista.length > 0;
+  const confirmar = async (cerrar, finalizar) => {
+    if (finalizar && !(await activos.finalizar())) { avisar({ texto: "No se cerraron los turnos", detalle: "Revisa las horas y la conexión.", tipo: "error" }); return; }
+    if (await alConfirmar()) cerrar();
+  };
   return (
     <Hoja onCerrar={onCerrar} centro={ancha} ancho={ancha ? 680 : 520} gap={14} label="Cerrar turno">
       {({ cerrar }) => (
@@ -50,6 +59,8 @@ export function HojaCierreTurno({
             </div>
             <button className="toque44" style={k.cerrar} onClick={cerrar} aria-label="Cerrar"><X size={16} /></button>
           </div>
+
+          <AvisoTurnosActivos activos={activos} />
 
           <div style={k.pasos} aria-label={calculado ? "Paso 2 de 2" : "Paso 1 de 2"}>
             <span style={k.paso(!calculado, calculado)}><span style={k.num(!calculado)}>1</span>Contar</span>
@@ -130,9 +141,10 @@ export function HojaCierreTurno({
               ) : (
                 <input style={styles.editInput} placeholder="Observaciones (opcional)" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
               )}
-              <button data-atajo="confirmar" style={{ ...styles.sendBtn, opacity: puedeConfirmar ? 1 : 0.4 }} disabled={!puedeConfirmar} onClick={() => { alConfirmar(); cerrar(); }}>
-                <Lock size={15} /> Confirmar cierre
-              </button>
+              <BotonAsync data-atajo="confirmar" cargando="Cerrando caja…" style={{ ...styles.sendBtn, opacity: puedeConfirmar ? 1 : 0.4 }} disabled={!puedeConfirmar || !activos.listo} onClick={() => confirmar(cerrar, conTurnos)}>
+                <Lock size={15} /> {conTurnos ? "Finalizar turnos y cerrar caja" : "Confirmar cierre"}
+              </BotonAsync>
+              {conTurnos && <BotonAsync cargando="Cerrando caja…" style={styles.cancelEditBtn} disabled={!puedeConfirmar} onClick={() => confirmar(cerrar, false)}>Cerrar sin finalizar turnos</BotonAsync>}
             </>
           )}
         </>

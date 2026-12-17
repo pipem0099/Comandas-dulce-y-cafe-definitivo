@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { Lock, Download, Upload, CalendarDays } from "lucide-react";
 import { saveShared, getRecord, saveCollectionArray, mergeCollectionArray } from "../firebase.js";
 import { InfoTip } from "../componentes/InfoTip.jsx";
@@ -113,7 +114,7 @@ export function RespaldoBox({ menu, orders, cuentas, config, turnos, mesas, deud
                   )}
                   <div style={{ display: "flex", gap: 8 }}>
                     <button style={styles.cancelEditBtn} onClick={() => { setConfirmando(false); setArchivo(null); }}>Cancelar</button>
-                    <button style={{ ...styles.sendBtn, flex: 1 }} onClick={confirmarRestauracion}><Lock size={15} /> Sí, restaurar</button>
+                    <BotonAsync cargando="Guardando…" style={{ ...styles.sendBtn, flex: 1 }} onClick={confirmarRestauracion}><Lock size={15} /> Sí, restaurar</BotonAsync>
                   </div>
                 </div>
               )}
@@ -162,9 +163,9 @@ export function RespaldosAutomaticosBox(propsSeccion) {
         Cada una trae <b>un solo día</b> de ventas y no incluye turnos, así que no sirven para restaurar todo el negocio (para eso usa la copia completa).
       </InfoTip>}>
       {dias === null ? (
-        <button style={styles.modoChoiceBtn} onClick={cargarLista} disabled={cargando}>
+        <BotonAsync cargando="Cargando…" style={styles.modoChoiceBtn} onClick={cargarLista} disabled={cargando}>
           <CalendarDays size={15} /> {cargando ? "Buscando…" : "Ver copias de los últimos 14 días"}
-        </button>
+        </BotonAsync>
       ) : dias.length === 0 ? (
         <div style={styles.cajaEmptyText}>Todavía no hay copias automáticas (se generan solas cada día que un admin abre la app — la de hoy se hace mañana).</div>
       ) : (

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { Printer, Plus, Minus, Send, Check, Pencil, Ban, AlertTriangle, Users, ArrowRightLeft, Volume2, VolumeX, MessageSquarePlus, PencilLine, Bike, Phone, MapPin, Search, X, Trash2, Repeat, MoreHorizontal, RotateCcw, Utensils, Link2, CheckCircle2 } from "lucide-react";
 import { avisar } from "../avisos.jsx";
 import { actualizarCuenta, registrarAuditoria, ahoraServidor } from "../firebase.js";
@@ -704,7 +705,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
             <div style={styles.mesaPickerRow}>
               {mesasParaJuntar(selectedMesa, cuenta).length === 0 && <span style={styles.cajaEmptyText}>No hay mesas libres.</span>}
               {mesasParaJuntar(selectedMesa, cuenta).map((m) => (
-                <button key={m.id} style={styles.mesaPickerBtn} onClick={() => juntarMesaLibre(cuenta, m.id)}>{m.nombre}</button>
+                <BotonAsync cargando="Juntando…" key={m.id} style={styles.mesaPickerBtn} onClick={() => juntarMesaLibre(cuenta, m.id)}>{m.nombre}</BotonAsync>
               ))}
             </div>
             {mesasOcupadas(selectedMesa, cuenta).length > 0 && (
@@ -712,7 +713,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                 <div style={{ ...styles.closeConfirmText, marginTop: 6 }}>{cuenta ? "Juntar con una mesa que ya tiene cuenta (las dos cuentas pasan a una sola):" : "O sumarte a una cuenta ya abierta:"}</div>
                 <div style={styles.mesaPickerRow}>
                   {mesasOcupadas(selectedMesa, cuenta).map((m) => (
-                    <button key={m.id} style={styles.mesaPickerBtn} onClick={() => (cuenta ? unirCon(cuenta, cuentaAbiertaDe(m.id)) : (setMesaAction(null), setSelectedMesa(m.id)))}>{m.nombre}</button>
+                    <BotonAsync cargando="Uniendo…" key={m.id} style={styles.mesaPickerBtn} onClick={() => (cuenta ? unirCon(cuenta, cuentaAbiertaDe(m.id)) : (setMesaAction(null), setSelectedMesa(m.id)))}>{m.nombre}</BotonAsync>
                   ))}
                 </div>
               </>
@@ -727,7 +728,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
             {idsMesas.slice(1).map((id) => (
               <span key={id} style={{ display: "inline-flex", alignItems: "center", borderRadius: 999, border: "1px solid var(--c-e4dfce-o)", background: "var(--btn2-bg)", overflow: "hidden" }}>
                 <span style={{ padding: "0 4px 0 12px", fontSize: 13.5, fontWeight: 600, color: "var(--c-242019-t)" }}>{mesaNombre(mesas, id)}</span>
-                <button className="toque44" aria-label={`Separar ${mesaNombre(mesas, id)}`} title="Separar esta mesa" style={{ minWidth: 44, minHeight: 36, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "var(--c-8a8272-t)", cursor: "pointer" }} onClick={() => separarMesa(cuenta, id)}><X size={15} /></button>
+                <BotonAsync cargando="Separando…" className="toque44" aria-label={`Separar ${mesaNombre(mesas, id)}`} title="Separar esta mesa" style={{ minWidth: 44, minHeight: 36, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "var(--c-8a8272-t)", cursor: "pointer" }} onClick={() => separarMesa(cuenta, id)}><X size={15} /></BotonAsync>
               </span>
             ))}
           </div>
@@ -789,7 +790,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                                 <button key={m} className="toque44" aria-pressed={motivoCancel === m} style={{ ...styles.mesaPickerBtn, ...(motivoCancel === m ? { background: "var(--seg-on-bg)", color: "var(--seg-on-fg)" } : {}) }} onClick={() => setMotivoCancel(m)}>{m}</button>
                               ))}
                             </div>
-                            <button className="toque44" disabled={!motivoCancel} style={{ ...styles.confirmYes, ...(motivoCancel ? {} : { opacity: 0.45 }) }} onClick={() => cancelarPedido(o.id)}>Sí, cancelar</button>
+                            <BotonAsync cargando="Cancelando…" className="toque44" disabled={!motivoCancel} style={{ ...styles.confirmYes, ...(motivoCancel ? {} : { opacity: 0.45 }) }} onClick={() => cancelarPedido(o.id)}>Sí, cancelar</BotonAsync>
                             <button className="toque44" style={styles.confirmNo} onClick={() => { setConfirmCancelId(null); setMotivoCancel(""); }}>No</button>
                           </div>
                         )}
@@ -811,7 +812,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                                 </span>
                                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                                   {disponibles > 0 && (
-                                    <button style={styles.marcarServidoBtn} onClick={() => servirItem(o.id, idx)}><Check size={12} /> {vServir}{it.qty > 1 ? " 1" : ""}</button>
+                                    <BotonAsync cargando="Sirviendo…" style={styles.marcarServidoBtn} onClick={() => servirItem(o.id, idx)}><Check size={12} /> {vServir}{it.qty > 1 ? " 1" : ""}</BotonAsync>
                                   )}
                                   {puedeModificar && pendientes > 0 && (
                                     <button className="toque44" style={{ ...styles.iconBtn, ...(abierta ? { background: "var(--seg-on-bg)", color: "var(--seg-on-fg)" } : {}) }} aria-label="Quitar o cambiar este producto" aria-expanded={abierta} onClick={() => setLineaAbierta(abierta ? null : { orderId: o.id, idx })}><MoreHorizontal size={15} /></button>
@@ -820,8 +821,8 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                               </div>
                               {abierta && (
                                 <div className="despliega" style={styles.lineaAcciones}>
-                                  {it.qty - sv > 1 && <button style={styles.lineaAccion} onClick={() => modificarLinea(o, idx, "menos")}><Minus size={14} /> Quitar 1</button>}
-                                  <button style={{ ...styles.lineaAccion, color: "var(--c-c1442d-t)" }} onClick={() => modificarLinea(o, idx, "quitar")}><Trash2 size={14} /> {sv > 0 ? "Quitar pendientes" : "Quitar"}</button>
+                                  {it.qty - sv > 1 && <BotonAsync cargando="Guardando…" style={styles.lineaAccion} onClick={() => modificarLinea(o, idx, "menos")}><Minus size={14} /> Quitar 1</BotonAsync>}
+                                  <BotonAsync cargando="Guardando…" style={{ ...styles.lineaAccion, color: "var(--c-c1442d-t)" }} onClick={() => modificarLinea(o, idx, "quitar")}><Trash2 size={14} /> {sv > 0 ? "Quitar pendientes" : "Quitar"}</BotonAsync>
                                   <button style={styles.lineaAccion} onClick={() => { setLineaAbierta(null); setCambiando({ orderId: o.id, idx, q: "" }); }}><Repeat size={14} /> Cambiar por otro</button>
                                 </div>
                               )}
@@ -838,7 +839,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                           <button className="toque44" style={{ ...styles.marcarServidoBtn, alignSelf: "flex-start", minHeight: 44 }} aria-label="Reimprimir comanda" onClick={() => reimprimirComanda(o)}><Printer size={13} /> Reimprimir comanda</button>
                         )}
                         {porServir(o) > 1 && (
-                          <button style={{ ...styles.marcarServidoBtn, alignSelf: "flex-start" }} onClick={() => servirTodoListo(o.id)}><Check size={12} /> {vServir} todo lo listo ({porServir(o)})</button>
+                          <BotonAsync cargando="Sirviendo…" style={{ ...styles.marcarServidoBtn, alignSelf: "flex-start" }} onClick={() => servirTodoListo(o.id)}><Check size={12} /> {vServir} todo lo listo ({porServir(o)})</BotonAsync>
                         )}
                       </div>
                     );
@@ -992,10 +993,10 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
             {!(notaAbierta || note) && (
               <button style={{ ...styles.cancelEditBtn, flex: "0 0 auto", padding: "0 14px", display: "inline-flex", alignItems: "center", justifyContent: "center" }} onClick={() => setNotaAbierta(true)} aria-label="Agregar nota para cocina" title="Nota para cocina"><MessageSquarePlus size={18} /></button>
             )}
-            <button data-atajo="confirmar" style={{ ...styles.sendBtn, flex: 1, opacity: totalItems === 0 || enviando ? 0.4 : 1 }} disabled={totalItems === 0 || enviando} onClick={() => enviarPedido(selectedMesa)}>
+            <BotonAsync cargando="Enviando…" data-atajo="confirmar" style={{ ...styles.sendBtn, flex: 1, opacity: totalItems === 0 || enviando ? 0.4 : 1 }} disabled={totalItems === 0 || enviando} onClick={() => enviarPedido(selectedMesa)}>
               {editingOrderId ? <Check size={16} /> : <Send size={16} />}
               {enviando ? "Enviando…" : editingOrderId ? `Guardar cambios (${totalItems})` : `Enviar pedido ${totalItems > 0 ? `(${totalItems})` : ""}`}
-            </button>
+            </BotonAsync>
           </div>
         </div>
       </div>

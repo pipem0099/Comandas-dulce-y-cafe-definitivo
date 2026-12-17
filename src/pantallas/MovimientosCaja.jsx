@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { X, ArrowDownToLine, ArrowUpFromLine, Check, Receipt, Landmark, SlidersHorizontal } from "lucide-react";
 import { money } from "../logica.js";
 import { CampoMonto, Segmentado } from "../componentes/Comunes.jsx";
@@ -92,9 +93,9 @@ export function FormularioMovimiento({ tipoInicial, onCancelar, onGuardar }) {
           placeholder={esSalida ? (PISTA_NOTA[categoria] || "Para qué fue") : "Nota (opcional)"}
         />
         {error && <div style={x.error}>{error}</div>}
-        <button style={{ ...x.boton, background: esSalida ? "var(--danger-solid)" : "var(--ok-solid)", opacity: guardando ? 0.5 : 1 }} disabled={guardando} onClick={guardar}>
+        <BotonAsync cargando="Guardando…" style={{ ...x.boton, background: esSalida ? "var(--danger-solid)" : "var(--ok-solid)", opacity: guardando ? 0.5 : 1 }} disabled={guardando} onClick={guardar}>
           <Check size={16} /> {esSalida ? "Registrar salida" : "Registrar entrada"}
-        </button>
+        </BotonAsync>
       </>
 )}
 </Hoja>
@@ -195,9 +196,9 @@ export function RegistrarMovimiento({ onGuardar }) {
         <input style={{ ...x.input, flex: "1 1 170px", width: "auto" }} value={nota} onChange={(e) => { setNota(e.target.value); setError(""); }} placeholder={tipoReal === "salida" ? (PISTA_NOTA[cat] || "Concepto (ej: pago proveedor frutas)") : "Concepto (opcional)"} />
       </div>
       {error && <div style={x.error}>{error}</div>}
-      <button style={{ ...x.boton, background: "var(--neon)", color: "var(--neon-text)", fontWeight: 800, boxShadow: "var(--neon-glow)", opacity: guardando ? 0.5 : 1 }} disabled={guardando} onClick={guardar}>
+      <BotonAsync cargando="Guardando…" style={{ ...x.boton, background: "var(--neon)", color: "var(--neon-text)", fontWeight: 800, boxShadow: "var(--neon-glow)", opacity: guardando ? 0.5 : 1 }} disabled={guardando} onClick={guardar}>
         <Check size={16} /> Registrar
-      </button>
+      </BotonAsync>
     </div>
   );
 }

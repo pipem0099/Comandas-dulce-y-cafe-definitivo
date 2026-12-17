@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ChevronDown, Eye, EyeOff, Save, RefreshCw, Lock } from "lucide-react";
 import { CabeceraAdmin } from "../componentes/CabeceraAdmin.jsx";
@@ -107,7 +108,7 @@ function Bloque3({ d, set, err, ctx }) {
               </FilaIos>
             ))}
             <div style={{ padding: "8px 14px 12px" }}>
-              <button type="button" style={{ ...btn, width: "100%", opacity: ocupado ? 0.5 : 1 }} disabled={!!ocupado} onClick={() => guardarCredenciales(d)}><Save size={15} style={ic} /> {ocupado === "cred" ? "Guardando…" : credGuardada ? "Reemplazar credenciales" : "Guardar credenciales"}</button>
+              <BotonAsync cargando="Guardando…" type="button" style={{ ...btn, width: "100%", opacity: ocupado ? 0.5 : 1 }} disabled={!!ocupado} onClick={() => guardarCredenciales(d)}><Save size={15} style={ic} /> {ocupado === "cred" ? "Guardando…" : credGuardada ? "Reemplazar credenciales" : "Guardar credenciales"}</BotonAsync>
               {credMsg && <div role="status" style={{ ...aviso(credMsg.tipo), marginTop: 8 }}>{credMsg.texto}</div>}
             </div>
           </>

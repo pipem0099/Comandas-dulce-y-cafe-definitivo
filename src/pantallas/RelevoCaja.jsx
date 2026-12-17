@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { X, Check, RotateCcw, ArrowRightLeft, UserRound } from "lucide-react";
 import { money, uid } from "../logica.js";
 import { CampoMonto } from "../componentes/Comunes.jsx";
@@ -103,7 +104,7 @@ export function FlujoEntrega({ modo, turno, cuentas, usuarioActual, equipo, onCe
             <div style={x.etiqueta}>EFECTIVO QUE HAY EN LA CAJA AHORA</div>
             <CampoMonto placeholder="Efectivo contado" value={contado} onChange={(v) => !calculado && setContado(v)} />
             {!calculado ? (
-              <button style={{ ...x.boton, opacity: contado === "" ? 0.4 : 1 }} disabled={contado === ""} onClick={calcular}>Calcular resultado</button>
+              <BotonAsync cargando="Calculando…" style={{ ...x.boton, opacity: contado === "" ? 0.4 : 1 }} disabled={contado === ""} onClick={calcular}>Calcular resultado</BotonAsync>
             ) : (
               <>
                 <div style={{ ...x.caja, background: color[0], color: color[1] }}>
@@ -124,9 +125,9 @@ export function FlujoEntrega({ modo, turno, cuentas, usuarioActual, equipo, onCe
                   placeholder={asumir ? `Por qué asumes la caja (obligatorio)` : diferencia !== 0 ? "Explica la diferencia (obligatorio)" : "Nota (opcional)"}
                 />
                 {error && <div style={x.error}>{error}</div>}
-                <button style={{ ...x.boton, opacity: guardando ? 0.5 : 1 }} disabled={guardando} onClick={confirmar}>
+                <BotonAsync cargando="Guardando…" style={{ ...x.boton, opacity: guardando ? 0.5 : 1 }} disabled={guardando} onClick={confirmar}>
                   <ArrowRightLeft size={16} /> {asumir ? "Confirmar: asumo la caja" : `Confirmar entrega a ${destino.nombre}`}
-                </button>
+                </BotonAsync>
               </>
             )}
           </>
@@ -159,14 +160,14 @@ export function TarjetaRelevoPendiente({ turno, usuarioActual, esAdmin }) {
           <input style={x.input} placeholder="¿Qué no coincide? (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} autoFocus />
           <div style={{ display: "flex", gap: 8 }}>
             <button style={{ ...x.botonGhost, flex: 1 }} onClick={() => setMotivando(false)}>Volver</button>
-            <button style={{ ...x.boton, flex: 1, background: "var(--danger-solid)" }} disabled={ocupado} onClick={() => ejecutar(() => deshacerRelevo({ turno, usuario: usuarioActual, motivo: motivo.trim() || "No coincidía el efectivo" }))}>Deshacer entrega</button>
+            <BotonAsync cargando="Deshaciendo…" style={{ ...x.boton, flex: 1, background: "var(--danger-solid)" }} disabled={ocupado} onClick={() => ejecutar(() => deshacerRelevo({ turno, usuario: usuarioActual, motivo: motivo.trim() || "No coincidía el efectivo" }))}>Deshacer entrega</BotonAsync>
           </div>
         </>
       ) : (
         <div style={{ display: "flex", gap: 8 }}>
-          {soyReceptor && <button style={{ ...x.boton, flex: 1 }} disabled={ocupado} onClick={() => ejecutar(() => aceptarRelevo({ turno, usuario: usuarioActual }))}><Check size={16} /> Recibir {money(r.contado)}</button>}
+          {soyReceptor && <BotonAsync cargando="Procesando…" style={{ ...x.boton, flex: 1 }} disabled={ocupado} onClick={() => ejecutar(() => aceptarRelevo({ turno, usuario: usuarioActual }))}><Check size={16} /> Recibir {money(r.contado)}</BotonAsync>}
           {soyReceptor && <button style={{ ...x.botonGhost, flex: 1 }} onClick={() => setMotivando(true)}>No coincide</button>}
-          {!soyReceptor && (soyQuienEntrega || esAdmin) && <button style={{ ...x.botonGhost, flex: 1 }} disabled={ocupado} onClick={() => ejecutar(() => deshacerRelevo({ turno, usuario: usuarioActual, cancelar: true, motivo: "Cancelada" }))}>Cancelar entrega</button>}
+          {!soyReceptor && (soyQuienEntrega || esAdmin) && <BotonAsync cargando="Deshaciendo…" style={{ ...x.botonGhost, flex: 1 }} disabled={ocupado} onClick={() => ejecutar(() => deshacerRelevo({ turno, usuario: usuarioActual, cancelar: true, motivo: "Cancelada" }))}>Cancelar entrega</BotonAsync>}
           {!soyReceptor && !soyQuienEntrega && !esAdmin && <div style={x.texto}>Esperando a que {r.aNombre} reciba la caja.</div>}
         </div>
       )}
@@ -190,10 +191,10 @@ export function AvisoRelevo({ turno, usuarioActual }) {
     <div className="no-imprimir" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: "var(--info-solid)", color: "#F4F6F8", fontSize: 13.5, fontWeight: 600, flexWrap: "wrap" }}>
       <ArrowRightLeft size={16} />
       <span style={{ flex: 1, minWidth: 180 }}>{r.deNombre} te entrega la caja con {money(r.contado)}</span>
-      <button disabled={ocupado} style={{ padding: "8px 14px", borderRadius: 9, border: "none", background: "#F4F6F8", color: "#14181D", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
-        onClick={async () => { setOcupado(true); await aceptarRelevo({ turno, usuario: usuarioActual }); setOcupado(false); }}>Recibir</button>
-      <button disabled={ocupado} style={{ padding: "8px 12px", borderRadius: 9, border: "1px solid rgba(255,255,255,.55)", background: "transparent", color: "#F4F6F8", fontWeight: 600, fontSize: 13, cursor: "pointer" }}
-        onClick={async () => { setOcupado(true); await deshacerRelevo({ turno, usuario: usuarioActual, motivo: "No coincidía el efectivo" }); setOcupado(false); }}>No coincide</button>
+      <BotonAsync cargando="Guardando…" disabled={ocupado} style={{ padding: "8px 14px", borderRadius: 9, border: "none", background: "#F4F6F8", color: "#14181D", fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+        onClick={async () => { setOcupado(true); await aceptarRelevo({ turno, usuario: usuarioActual }); setOcupado(false); }}>Recibir</BotonAsync>
+      <BotonAsync cargando="Deshaciendo…" disabled={ocupado} style={{ padding: "8px 12px", borderRadius: 9, border: "1px solid rgba(255,255,255,.55)", background: "transparent", color: "#F4F6F8", fontWeight: 600, fontSize: 13, cursor: "pointer" }}
+        onClick={async () => { setOcupado(true); await deshacerRelevo({ turno, usuario: usuarioActual, motivo: "No coincidía el efectivo" }); setOcupado(false); }}>No coincide</BotonAsync>
     </div>
   );
 }

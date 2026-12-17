@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { perezoso } from "../cargaDiferida.js";
 import { useAhora } from "../useAhora.js";
 import { CabeceraAdmin } from "../componentes/CabeceraAdmin.jsx";
@@ -396,10 +397,10 @@ function Costos({ ventas, menu, persistMenu, insumos, config, persistConfig, aho
                   <div style={{ fontSize: 14, color: C.texto, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nombre || id}</div>
                   <div style={{ fontSize: 12, color: C.suave }}>{money(c.anterior)} → {money(c.nuevo)}</div>
                 </div>
-                <button className="an-boton" style={{ minHeight: 44 }} onClick={() => restaurar(id)}>Restaurar {money(c.anterior)}</button>
+                <BotonAsync cargando="Restaurando…" className="an-boton" style={{ minHeight: 44 }} onClick={() => restaurar(id)}>Restaurar {money(c.anterior)}</BotonAsync>
               </div>
             ))}
-            {Object.keys(cambios).length > 1 && <button className="an-boton" style={{ marginTop: 8, minHeight: 44 }} onClick={restaurarTodos}>Restaurar todos los precios anteriores</button>}
+            {Object.keys(cambios).length > 1 && <BotonAsync cargando="Restaurando…" className="an-boton" style={{ marginTop: 8, minHeight: 44 }} onClick={restaurarTodos}>Restaurar todos los precios anteriores</BotonAsync>}
           </div>
         </>
       )}
@@ -426,7 +427,7 @@ function Costos({ ventas, menu, persistMenu, insumos, config, persistConfig, aho
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
           <button className="an-boton" onClick={() => setBorrador(Object.fromEntries(Object.entries(sugerirPlantillaCostos(menu)).map(([k, v]) => [k, String(v)])))}>Usar valores sugeridos</button>
-          <button className="an-boton" style={{ background: "var(--seg-on-bg)", color: "var(--seg-on-fg)" }} onClick={guardar}>{guardado ? "Guardado ✓" : "Guardar"}</button>
+          <BotonAsync cargando="Guardando…" className="an-boton" style={{ background: "var(--seg-on-bg)", color: "var(--seg-on-fg)" }} onClick={guardar}>{guardado ? "Guardado ✓" : "Guardar"}</BotonAsync>
         </div>
         <div className="an-nota suave" style={{ marginTop: 8 }}>Los valores sugeridos son referencias generales del sector (bebidas ~25%, postres y panadería ~30%, comidas ~33%). Ajústalos a tus costos reales; lo estimado se marca con “~”.</div>
       </Plegable>

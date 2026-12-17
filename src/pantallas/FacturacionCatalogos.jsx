@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { ChevronDown, Plug, Save, FlaskConical, RefreshCw } from "lucide-react";
 import { Selector } from "../componentes/Campos.jsx";
 import { InfoTip } from "../componentes/InfoTip.jsx";
@@ -64,9 +65,9 @@ export function PasoCatalogos({ ajustes, prov, modo, catalogo, mapeo, setMapeo, 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <button style={{ ...btn, flex: 1, whiteSpace: "nowrap", opacity: puedeSincronizar ? 1 : 0.5 }} disabled={!puedeSincronizar} onClick={sincronizar}>
+        <BotonAsync cargando="Sincronizando…" style={{ ...btn, flex: 1, whiteSpace: "nowrap", opacity: puedeSincronizar ? 1 : 0.5 }} disabled={!puedeSincronizar} onClick={sincronizar}>
           {ajustes.proveedor === "simulado" || !catalogo ? <Plug size={15} style={{ flexShrink: 0 }} /> : <RefreshCw size={15} style={{ flexShrink: 0 }} />} <span>{ocupado === "sync" ? "Conectando…" : "Probar conexión"}</span>
-        </button>
+        </BotonAsync>
         <InfoTip titulo="Probar conexión">Se conecta con tu proveedor, trae sus numeraciones, impuestos, medios de pago y productos, y te deja elegir cuál usar.{!credOk ? " Primero guarda las credenciales del ambiente elegido." : ""}</InfoTip>
       </div>
       <div role="status" aria-live="polite">
@@ -96,15 +97,15 @@ export function PasoCatalogos({ ajustes, prov, modo, catalogo, mapeo, setMapeo, 
           {req.producto && <FilaSel titulo="Producto / servicio contable por defecto" valor={mapeo.producto} onChange={(x) => setM({ producto: x })} lista={cat.productos} error={e.producto} />}
           {req.vendedor && <FilaSel titulo="Usuario vendedor" valor={mapeo.vendedor} onChange={(x) => setM({ vendedor: x })} lista={cat.vendedores} error={e.vendedor} />}
           {ajustes.propina === "incluir" && <FilaSel titulo="Ítem de propinas (ingreso para terceros)" valor={mapeo.propina} onChange={(x) => setM({ propina: x })} lista={cat.productos} error={e.propina} />}
-          <button style={{ ...styles.sendBtn, opacity: ocupado ? 0.5 : 1 }} disabled={!!ocupado || (!catalogo && ajustes.proveedor !== "simulado")} onClick={guardarMapeo}><Save size={15} /> {ocupado === "mapeo" ? "Guardando…" : "Guardar relaciones"}</button>
+          <BotonAsync cargando="Guardando…" style={{ ...styles.sendBtn, opacity: ocupado ? 0.5 : 1 }} disabled={!!ocupado || (!catalogo && ajustes.proveedor !== "simulado")} onClick={guardarMapeo}><Save size={15} /> {ocupado === "mapeo" ? "Guardando…" : "Guardar relaciones"}</BotonAsync>
           {msgMapeo && <div role="status" data-testid="mensaje-mapeo" style={aviso(msgMapeo.tipo)}>{msgMapeo.texto}</div>}
         </div>
       )}
 
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <button style={{ ...btn, flex: 1, whiteSpace: "nowrap", opacity: ocupado || sucio || modo !== ajustes.modo ? 0.5 : 1 }} disabled={!!ocupado || sucio || ajustes.modo === "produccion"} onClick={probarEmision}>
+        <BotonAsync cargando="Probando…" style={{ ...btn, flex: 1, whiteSpace: "nowrap", opacity: ocupado || sucio || modo !== ajustes.modo ? 0.5 : 1 }} disabled={!!ocupado || sucio || ajustes.modo === "produccion"} onClick={probarEmision}>
           <FlaskConical size={15} style={{ flexShrink: 0 }} /> <span>{ocupado === "emision" ? "Emitiendo prueba…" : "Simular factura"}</span>
-        </button>
+        </BotonAsync>
         <InfoTip titulo="Simular factura">Emite un documento de prueba completo ({ajustes.proveedor === "simulado" ? "simulado" : "sandbox"}) sin tocar cuentas reales. Solo funciona en el ambiente de Pruebas y con la configuración ya guardada{sucio ? " (tienes cambios sin guardar)" : ""}.</InfoTip>
       </div>
       <div role="status" aria-live="polite">

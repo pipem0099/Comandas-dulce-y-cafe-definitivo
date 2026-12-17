@@ -1,7 +1,7 @@
 import { InfoTip } from "../componentes/InfoTip.jsx";
 import React, { useState, useEffect } from "react";
 import { CabeceraAdmin } from "../componentes/CabeceraAdmin.jsx";
-import { Plus, Check, Trash2, Settings2, Search, X, Camera, Info } from "lucide-react";
+import { Plus, Check, Trash2, Settings2, Search, X, Camera, Info, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { tieneOpciones, getEstaciones, costoReceta, uid, money } from "../logica.js";
 import { ProductoConfig } from "../extras.jsx";
 import { CampoMonto, Acordeon, Despliegue, Segmentado, Chevron } from "../componentes/Comunes.jsx";
@@ -27,6 +27,7 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
   const [abierto, setAbierto] = useState(null);     // producto desplegado
   const [nuevoAbierto, setNuevoAbierto] = useState(false);
   const [catNueva, setCatNueva] = useState(false);  // escribir una categoría que aún no existe
+  const [ordenando, setOrdenando] = useState(false); // modo «Ordenar»: subir / bajar productos de la categoría
 
   const registrar = (accion) => {
     const auditLog = config.auditLog || [];
@@ -79,6 +80,22 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
   const sinCosto = menu.filter((x) => !x.cost && !x.agotado).length;
   const visibles = menu.filter((m) => (filtro === "__todas__" || m.cat === filtro) && (!q || m.name.toLowerCase().includes(q)) && (!soloSinCosto || (!m.cost && !m.agotado)));
   const catsVisibles = categorias.filter((c) => visibles.some((m) => m.cat === c));
+  // El orden del menú es el que ve el mesero. Se ordena dentro de UNA categoría (sin buscador ni filtros).
+  const puedeOrdenar = filtro !== "__todas__" && !q && !soloSinCosto;
+  const modoOrden = ordenando && puedeOrdenar;
+  const reordenar = (nuevosDeLaCategoria, texto) => {
+    let k = 0;
+    persistMenu(menu.map((x) => (x.cat === filtro ? nuevosDeLaCategoria[k++] : x)));
+    registrar(texto);
+  };
+  const moverItem = (id, d) => {
+    const lista = menu.filter((x) => x.cat === filtro);
+    const i = lista.findIndex((x) => x.id === id), j = i + d;
+    if (i < 0 || j < 0 || j >= lista.length) return;
+    const n = lista.slice(); [n[i], n[j]] = [n[j], n[i]];
+    reordenar(n, `Cambió el orden de "${lista[i].name}" en ${filtro}`);
+  };
+  const ordenarAZ = () => reordenar(menu.filter((x) => x.cat === filtro).slice().sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" })), `Ordenó ${filtro} de la A a la Z`);
   const desplegar = (item) => {
     if (abierto === item.id) { setAbierto(null); setEditingItemId(null); return; }
     setAbierto(item.id); setConfigId(null); setConfirmDeleteId(null);
@@ -161,6 +178,16 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
           </div>
         )}
 
+        {puedeOrdenar && (
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+            <button type="button" style={{ ...styles.modoChoiceBtn, width: "auto", margin: 0, padding: "0 14px", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 8, ...(modoOrden ? { borderColor: "var(--accent)" } : null) }} aria-pressed={modoOrden} onClick={() => setOrdenando((v) => !v)}>
+              {modoOrden ? <Check size={15} /> : <ArrowUpDown size={15} />} {modoOrden ? "Listo" : "Ordenar productos"}
+            </button>
+            {modoOrden && <button type="button" style={{ ...styles.modoChoiceBtn, width: "auto", margin: 0, padding: "0 14px", minHeight: 44 }} onClick={ordenarAZ}>Ordenar de A a Z</button>}
+            {modoOrden && <span style={{ fontSize: 12.5, color: "var(--c-8a8272-t)", flexBasis: "100%" }}>El mesero ve los productos en este mismo orden.</span>}
+          </div>
+        )}
+
         {/* Lista */}
         <Transicion clave={filtro} indice={["__todas__", ...categorias].indexOf(filtro)}>
         {visibles.length === 0 && <div style={m.vacio}>{q ? `No hay productos que coincidan con "${busqueda}".` : "No hay productos en esta categoría."}</div>}
@@ -188,6 +215,13 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
                 const abiertoAhora = abierto === item.id;
                 return (
                   <div key={item.id} data-prod={item.id} style={{ ...m.fila, ...(idx === arr.length - 1 ? { borderBottom: "none" } : {}) }}>
+                    {modoOrden ? (
+                      <div style={{ ...m.filaMain, cursor: "default" }}>
+                        <span style={{ ...m.nombre, flex: 1, minWidth: 0 }}>{item.name}</span>
+                        <button type="button" className="toque44" style={ordBtn} disabled={idx === 0} aria-label={`Subir ${item.name}`} onClick={() => moverItem(item.id, -1)}><ArrowUp size={18} /></button>
+                        <button type="button" className="toque44" style={ordBtn} disabled={idx === arr.length - 1} aria-label={`Bajar ${item.name}`} onClick={() => moverItem(item.id, 1)}><ArrowDown size={18} /></button>
+                      </div>
+                    ) : (
                     <button style={m.filaMain} onClick={() => desplegar(item)} aria-expanded={abiertoAhora}>
                       <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, textAlign: "left", flex: 1 }}>
                         <span style={{ ...m.nombre, ...(item.agotado ? { textDecoration: "line-through", opacity: 0.55 } : {}) }}>{item.name}</span>
@@ -199,7 +233,8 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
                       <span style={m.precio}>{money(item.price)}</span>
                       <Chevron abierto={abiertoAhora} size={16} />
                     </button>
-                    <Despliegue abierto={abiertoAhora}>
+                    )}
+                    <Despliegue abierto={abiertoAhora && !modoOrden}>
                       <div style={m.detalle}>
                         <div style={{ display: "flex", gap: 8 }}>
                           <div style={{ flex: 1 }}><div style={m.etiqueta}>Costo</div><CampoMonto style={{ ...styles.editInput, width: "100%" }} placeholder="Costo" value={editCostValue} onChange={setEditCostValue} /></div>
@@ -239,6 +274,7 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
 }
 
 // estilos propios de esta pantalla
+const ordBtn = { width: 44, height: 44, borderRadius: 12, border: "1px solid var(--btn2-line)", background: "var(--btn2-bg)", color: "var(--btn2-fg)", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 };
 const m = {
   sticky: { position: "sticky", top: 0, zIndex: 6, background: "var(--c-f7f4ec-b)", paddingTop: 8, paddingBottom: 10, marginBottom: 4 },
   buscador: { display: "flex", alignItems: "center", gap: 8, padding: "0 12px", height: 44, borderRadius: 14, background: "var(--c-fffdf8-b)", border: "1px solid var(--c-e4dfce-o)", marginBottom: 10 },

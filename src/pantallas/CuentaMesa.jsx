@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import {
   Plus, Minus, Check, Receipt, Ban, AlertTriangle, Lock, Wallet,
   Users, Gift, Phone, MapPin, Shuffle, HandCoins, ChevronDown, Clock,
@@ -576,7 +577,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                       <input style={{ ...styles.editInput, marginTop: 6 }} placeholder="Motivo (ej: cortesía, cliente frecuente)" value={descMotivo} onChange={(e) => setDescMotivo(e.target.value)} />
                       <div className="cu-fila8" style={{ marginTop: 6 }}>
                         <button style={styles.cancelEditBtn} onClick={() => setMostrarDescuento(false)}>Cancelar</button>
-                        <button style={{ ...styles.sendBtn, flex: 1 }} onClick={aplicarDescuento}><Gift size={14} /> Aplicar</button>
+                        <BotonAsync cargando="Aplicando…" style={{ ...styles.sendBtn, flex: 1 }} onClick={aplicarDescuento}><Gift size={14} /> Aplicar</BotonAsync>
                       </div>
                     </div>
                   ) : (
@@ -587,7 +588,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                   <div style={{ ...styles.btnRestringido, cursor: "default" }}>
                     <Gift size={16} /> <span className="cu-btn-texto">Descuento{cuenta.descuento.pct != null ? ` ${cuenta.descuento.pct}%` : ""}</span>
                     <span className="cu-btn-valor">−{money(cuenta.descuento.monto)}</span>
-                    {esAdmin && <button type="button" onClick={quitarDescuento} aria-label="Quitar descuento" className="toque44" style={{ marginLeft: 8, minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid var(--btn2-line)", background: "var(--btn2-bg)", color: "var(--c-c1442d-t)", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Quitar</button>}
+                    {esAdmin && <BotonAsync cargando="Guardando…" type="button" onClick={quitarDescuento} aria-label="Quitar descuento" className="toque44" style={{ marginLeft: 8, minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid var(--btn2-line)", background: "var(--btn2-bg)", color: "var(--c-c1442d-t)", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Quitar</BotonAsync>}
                   </div>
                 )}
                 {cuenta.propina && !editandoPropina && !mostrarDescuento && (
@@ -601,7 +602,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                     <span style={styles.closeConfirmText}>Propina:</span>
                     <Segmentado ariaLabel="Propina" style={styles.propinaPillsRow}>
                       {PROPINA_OPCIONES.map((p) => (
-                        <button key={p} role="tab" aria-selected={!!(cuenta.propina && cuenta.propina.pct === p)} style={{ ...styles.propinaPill, ...(cuenta.propina && cuenta.propina.pct === p ? styles.pillOn : {}) }} onClick={() => setPropina(p)}>{p}%</button>
+                        <BotonAsync cargando="Guardando…" key={p} role="tab" aria-selected={!!(cuenta.propina && cuenta.propina.pct === p)} style={{ ...styles.propinaPill, ...(cuenta.propina && cuenta.propina.pct === p ? styles.pillOn : {}) }} onClick={() => setPropina(p)}>{p}%</BotonAsync>
                       ))}
                       <span className="campo-prefijo" style={styles.propinaCustomWrap}><span style={{ color: "var(--c-8a8272-t)", fontWeight: 700, fontSize: 13 }}>$</span><CampoMonto style={styles.propinaCustomInput} placeholder="Otro monto" value={propinaCustom} onChange={setPropinaCustom} onEnter={aplicarPropinaCustom} onBlur={aplicarPropinaCustom} /></span>
                     </Segmentado>
@@ -626,7 +627,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
               {confirmCancelarCuenta ? (
                 <div className="cu-fila8">
                   <span style={styles.confirmText}>¿Cerrar la mesa sin cobro?</span>
-                  <button style={styles.confirmYes} onClick={cancelarCuenta}>Sí</button>
+                  <BotonAsync cargando="Cancelando…" style={styles.confirmYes} onClick={cancelarCuenta}>Sí</BotonAsync>
                   <button style={styles.confirmNo} onClick={() => setConfirmCancelarCuenta(false)}>No</button>
                 </div>
               ) : (
@@ -657,9 +658,9 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
                   <MetodoPills selected={metodoSel} onSelect={seleccionarMetodo} />
                   {renderVueltos(total)}
                   {recibidoEf > 0 && recibidoEf < restante && (
-                    <button style={{ ...styles.repeatBtn, margin: 0 }} disabled={cobrando} onClick={() => pedirConfirmar(recibidoEf, dejarFaltante)}>
+                    <BotonAsync cargando="Procesando…" style={{ ...styles.repeatBtn, margin: 0 }} disabled={cobrando} onClick={() => pedirConfirmar(recibidoEf, dejarFaltante)}>
                       <Clock size={15} /> Cobrar {money(recibidoEf)} y dejar {money(restante - recibidoEf)} como saldo pendiente
-                    </button>
+                    </BotonAsync>
                   )}
                   <div className="cu-fila8">
                     <button style={styles.cancelEditBtn} onClick={() => setModoLocal(null)}>Volver</button>

@@ -1,4 +1,5 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { createPortal } from "react-dom";
 import { Hoja } from "../componentes/Hoja.jsx";
 import { AlertTriangle, Lock, PlayCircle, DoorClosed, RotateCcw, ChevronDown, ChevronUp, ArrowRightLeft, HandHelping, Printer } from "lucide-react";
@@ -43,7 +44,6 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
   const [soloDif, setSoloDif] = useState(false);      // turnos anteriores: ver solo los que tuvieron diferencia
   const [filtroCaja, setFiltroCaja] = useState("todas");   // con varias cajas: ver los cierres de todas o de una sola
   const ancha = useDispositivo() !== "movil";
-  const confirmarCierreRef = useRef(false);   // el cierre se guarda cuando la hoja ya terminó de cerrarse
   const [flujoEntrega, setFlujoEntrega] = useState(null); // 'entregar' | 'asumir' | null
 
   const mesasAbiertas = cuentas.filter((c) => c.estado === "abierta");
@@ -58,7 +58,7 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
       responsableActual: { uid: usuarioActual.uid, nombre: usuarioActual.nombre, desdeTs: ahora },
       tramos: { [tramoId]: { id: tramoId, uid: usuarioActual.uid, nombre: usuarioActual.nombre, inicioTs: ahora, base: baseNum, estado: "activo" } },
     };
-    await saveTurno(turno);
+    if ((await saveTurno(turno)) === false) { avisar({ texto: "No se pudo abrir la caja", detalle: "Revisa la conexión e inténtalo de nuevo.", tipo: "error" }); return; }
     setBase("0");
     avisar({ texto: "Caja abierta", detalle: `apertura ${money(turno.baseEfectivo || 0)}` });
   };
@@ -131,9 +131,10 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
     };
   };
   const cerrarTurno = async () => {
-    await saveTurno(armarCierre(Date.now()));
+    if ((await saveTurno(armarCierre(Date.now()))) === false) { avisar({ texto: "No se pudo cerrar la caja", detalle: "Revisa la conexión e inténtalo de nuevo.", tipo: "error" }); return false; }
     reiniciarCierre();
     avisar(todoCuadra ? { texto: "Caja cerrada", detalle: "todo cuadró ✓" } : { texto: "Caja cerrada con diferencia", detalle: "quedó registrada en el resumen", tipo: "info", duracion: 6000 });
+    return true;
   };
 
   const todosCerrados = turnos.filter((t) => t.estado === "cerrado").sort((a, b) => b.cierreTs - a.cierreTs);
@@ -160,7 +161,7 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
                 <>
                   <div className="ms-hoja-titulo grande">¿Abrir la caja?</div>
                   <div className="ms-hoja-sub detalle">Vas a abrir el turno con <b>{money(parseFloat(base) || 0)}</b> de efectivo inicial. Revisa que sea lo que contaste en el cajón: una vez abierta, para corregirlo hay que cerrar la caja y abrirla de nuevo.</div>
-                  <button style={styles.sendBtn} onClick={() => { setConfirmarApertura(false); abrirTurno(); }}><PlayCircle size={16} /> Sí, abrir caja con {money(parseFloat(base) || 0)}</button>
+                  <BotonAsync cargando="Abriendo caja…" style={styles.sendBtn} onClick={async () => { await abrirTurno(); setConfirmarApertura(false); }}><PlayCircle size={16} /> Sí, abrir caja con {money(parseFloat(base) || 0)}</BotonAsync>
                   <button style={styles.cancelEditBtn} onClick={cerrarHoja}>Revisar el monto</button>
                 </>
               )}
@@ -286,8 +287,8 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
           contado={contado} setContado={setContado} contadoTarjeta={contadoTarjeta} setContadoTarjeta={setContadoTarjeta} contadoTransf={contadoTransf} setContadoTransf={setContadoTransf}
           observaciones={observaciones} setObservaciones={setObservaciones} todoCuadra={todoCuadra}
           calcular={calcular} corregir={() => setCalculado(false)} armarCierre={armarCierre} cuentas={cuentas} config={config} ancha={ancha} esAdmin={esAdmin}
-          alConfirmar={() => { confirmarCierreRef.current = true; }}
-          onCerrar={() => { setConfirmandoCierre(false); if (confirmarCierreRef.current) { confirmarCierreRef.current = false; cerrarTurno(); } }}
+          alConfirmar={cerrarTurno}
+          onCerrar={() => setConfirmandoCierre(false)}
         />
       )}
       {flujoEntrega && turnoAbierto && <FlujoEntrega modo={flujoEntrega} turno={turnoAbierto} cuentas={cuentas} usuarioActual={usuarioActual} equipo={equipo || []} onCerrar={() => setFlujoEntrega(null)} />}

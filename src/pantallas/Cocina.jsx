@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import {
   Check, Flame, Clock, Volume2, VolumeX, Maximize2, Minimize2, Undo2, BellRing,
 } from "lucide-react";
@@ -339,14 +340,14 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
                       <span style={styles.ticketQty}>{n}×</span>
                       <span style={styles.ticketItemName}>{it.name}</span>
                       {!completa && itemListos(o, it) > itemServidos(o, it) && (
-                        <span style={styles.itemKdsActions}><button className="toque44" style={styles.itemKdsUndo} onClick={() => itemDeshacer(o.id, idx)} title="Deshacer">−</button></span>
+                        <span style={styles.itemKdsActions}><BotonAsync cargando="" className="toque44" style={styles.itemKdsUndo} onClick={() => itemDeshacer(o.id, idx)} title="Deshacer">−</BotonAsync></span>
                       )}
                     </div>
                   ))}
                   {completa && (
                     <>
                       <div style={styles.ticketDivider} />
-                      <button style={{ ...styles.ticketBtn, background: "var(--c-242019-b)" }} onClick={() => deshacerListo(o.id)}><Undo2 size={14} /> Deshacer "listo"</button>
+                      <BotonAsync cargando="Deshaciendo…" style={{ ...styles.ticketBtn, background: "var(--c-242019-b)" }} onClick={() => deshacerListo(o.id)}><Undo2 size={14} /> Deshacer "listo"</BotonAsync>
                     </>
                   )}
                 </div>
@@ -395,10 +396,10 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
                         {/* Despachar producto por producto solo tiene sentido ya en preparación */}
                         {o.estado !== "pendiente" && it.qty > 1 && <span style={styles.itemKdsCount}>{l}/{it.qty}</span>}
                         {o.estado !== "pendiente" && l > itemServidos(o, it) && (
-                          <button className="toque44" style={styles.itemKdsUndo} onClick={() => itemDeshacer(o.id, idx)} title="Deshacer">−</button>
+                          <BotonAsync cargando="" className="toque44" style={styles.itemKdsUndo} onClick={() => itemDeshacer(o.id, idx)} title="Deshacer">−</BotonAsync>
                         )}
                         {o.estado !== "pendiente" && !completo && (
-                          <button style={styles.itemKdsBtn} onClick={() => itemListo(o.id, idx)}><Check size={12} /> Listo</button>
+                          <BotonAsync cargando="" style={styles.itemKdsBtn} onClick={() => itemListo(o.id, idx)}><Check size={12} /> Listo</BotonAsync>
                         )}
                       </span>
                     </div>
@@ -426,11 +427,11 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
               <div style={styles.ticketDivider} />
               <div style={{ display: "flex", gap: 14 }}>
                 {o.estado === "preparando" && est === "todas" && (
-                  <button style={styles.ticketBackBtn} onClick={() => retroceder(o.id)} title="Volver a pendiente">◀</button>
+                  <BotonAsync cargando="" style={styles.ticketBackBtn} onClick={() => retroceder(o.id)} title="Volver a pendiente">◀</BotonAsync>
                 )}
-                <button style={{ ...styles.ticketBtn, flex: 1, background: o.estado === "pendiente" ? "var(--warn-solid)" : "var(--ok-solid)" }} onClick={() => advance(o.id)}>
+                <BotonAsync cargando="" style={{ ...styles.ticketBtn, flex: 1, background: o.estado === "pendiente" ? "var(--warn-solid)" : "var(--ok-solid)" }} onClick={() => advance(o.id)}>
                   {o.estado === "pendiente" ? <><Flame size={14} /> Empezar preparación</> : <><Check size={14} /> Marcar todo listo</>}
-                </button>
+                </BotonAsync>
               </div>
             </div>
             </FilaDeslizable>

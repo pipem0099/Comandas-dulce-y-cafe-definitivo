@@ -43,7 +43,7 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
   const cajas = getCajas(config);
   const variasCajas = hayVariasCajas(config);
   const cajaActual = variasCajas ? (cajas.find((c) => c.id === cajaElegida) || (turnoAbierto && cajas.find((c) => c.id === (turnoAbierto.cajaId || CAJA_BASE))) || cajas[0]) : null;
-  const [tab, setTab] = useState(turnoAbierto ? "mesas" : "turno"); // sin caja abierta, lo primero es abrirla
+  const [tab, setTab] = useState("turno"); // Resumen es siempre la primera pestaña
   const [expandedId, setExpandedId] = useState(null);
   const [cabCompacta, setCabCompacta] = useState(false);   // escritorio: al bajar, el título se recoge; el selector de caja y el estado siguen a la vista
   const ancha = useDispositivo() !== "movil";   // tablet / escritorio: tarjetas en rejilla y cobro en hoja de dos columnas
@@ -165,14 +165,14 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
 
       {tabActual === "mesas" && (
         <div className="ancho" style={styles.menuScroll}>
-          {/* Resumen de lo que hay por cobrar */}
-          <div style={cj.resumen}>
+          {/* Resumen de lo que hay por cobrar (con la caja cerrada y todo en cero solo estorba) */}
+          {(turnoAbierto || porCobrar > 0 || abiertas.length > 0) && <div style={cj.resumen}>
             <div style={cj.resCelda}><span style={cj.resEt}>Por cobrar</span><span style={cj.resGrande}><NumeroAnimado valor={porCobrar} formato={money} /></span></div>
             <div style={cj.resCelda}><span style={cj.resEt}>Mesas ocupadas</span><span style={cj.resNum}><NumeroAnimado valor={mesasOcupadas} /></span></div>
             <div style={cj.resCelda}><span style={cj.resEt}>Cuentas abiertas</span><span style={cj.resNum}><NumeroAnimado valor={abiertas.length} /></span></div>
-          </div>
+          </div>}
 
-          {esAdmin && (
+          {esAdmin && (turnoAbierto || vendidoHoy > 0) && (
             <Acordeon titulo={<>Vendido hoy · <NumeroAnimado valor={vendidoHoy} formato={money} /></>} resumen={Object.entries(METODO_META).map(([k, m]) => `${m.label} ${money(porMetodoHoy[k] || 0)}`).join(" · ")}>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 0 6px" }}>
                 {Object.entries(METODO_META).map(([key, meta]) => {
