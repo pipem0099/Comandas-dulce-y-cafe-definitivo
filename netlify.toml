@@ -5,6 +5,8 @@
   publish = "dist"
   [build.environment]
     NODE_VERSION = "22"
+    # Clave de EJEMPLO que trae la librería de Firebase en node_modules; el buscador de secretos la confunde con una real.
+    SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES = "AIzaSyDOCAbC123dEf456GhI789jKl012-MnO"
 
 # Funciones del servidor (guardan las claves secretas lejos del celular): hoy, "menú desde una foto"
 [functions]
