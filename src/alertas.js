@@ -1,3 +1,5 @@
+import { aplanar } from "./horasTrabajo.js";
+import { turnosEnExtra, estandarHoras } from "./turnos.js";
 import { estadoStock, money } from "./logica.js";
 import { dayKey, mesaNombre } from "./utilidades.js";
 import { prepararVentas, alertasBaseline } from "./analitica.js";
@@ -19,8 +21,12 @@ const HORAS_CUENTA_ALTA = 8;
 const n0 = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const listaCorta = (nombres, max = 4) => (nombres.length <= max ? nombres.join(", ") : `${nombres.slice(0, max).join(", ")} y ${nombres.length - max} más`);
 
-export function calcularAlertas({ turnoAbierto, cuentas = [], orders = [], menu = [], insumos = [], errores = [], config = {}, deudas = [], mesas = [], ahora = Date.now() }) {
+export function calcularAlertas({ turnoAbierto, cuentas = [], orders = [], menu = [], insumos = [], errores = [], config = {}, deudas = [], mesas = [], horas = null, tarifas = null, ahora = Date.now() }) {
   const alertas = [];
+  if (horas && tarifas) turnosEnExtra(aplanar(horas), tarifas, ahora).forEach((r) => {
+    const nombre = r.nombre || "Alguien", h = estandarHoras(tarifas[r.uid]);
+    alertas.push({ id: `extra-${r.id}`, nivel: "alta", titulo: `${nombre} cumplió su turno de ${h} horas`, detalle: "A partir de este momento inician horas extra.", vista: "horas", donde: "Administración › Horas del equipo" });
+  });
   const ventas = prepararVentas(cuentas, orders); // venta neta real de cada cuenta pagada (la cuenta no guarda "total")
   const hoy = dayKey(ahora);
 

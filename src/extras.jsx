@@ -1,4 +1,5 @@
 import { Plegable, GrupoSecciones, Seccion, Segmentado } from "./componentes/Comunes.jsx";
+import { BotonAsync } from "./componentes/BotonAsync.jsx";
 import React, { useState, useEffect, useRef } from "react";
 import { CabeceraAdmin } from "./componentes/CabeceraAdmin.jsx";
 import { Plus, Minus, Trash2, Check, X, Upload, Boxes, AlertTriangle, Pencil, ShoppingBag, Bike, Image as ImageIcon, ChevronDown } from "lucide-react";
@@ -522,9 +523,9 @@ export function AjustesPanel({ config, persistConfig, menu, onClose, onAbrirAsis
         <Seccion titulo="Nombre del negocio" resumen={config.businessName || "Sin nombre"}>
           <input style={x.input} placeholder="Ej: Dulce & Café" value={nombreNegocio} onChange={(e) => setNombreNegocio(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") guardarNombre(); }} />
           <div style={x.hint}>Aparece en la barra superior, en el ingreso, en los respaldos y en las listas que compartes.</div>
-          <button style={{ ...x.btnDark, opacity: nombreNegocio.trim() && nombreNegocio.trim() !== (config.businessName || "") ? 1 : 0.5 }} disabled={!nombreNegocio.trim() || nombreNegocio.trim() === (config.businessName || "")} onClick={guardarNombre}>
+          <BotonAsync cargando="Guardando…" style={{ ...x.btnDark, opacity: nombreNegocio.trim() && nombreNegocio.trim() !== (config.businessName || "") ? 1 : 0.5 }} disabled={!nombreNegocio.trim() || nombreNegocio.trim() === (config.businessName || "")} onClick={guardarNombre}>
             {nombreGuardado ? <><Check size={15} /> Guardado</> : "Guardar nombre"}
-          </button>
+          </BotonAsync>
         </Seccion>
 
         {onAbrirAsistente && (
@@ -541,7 +542,7 @@ export function AjustesPanel({ config, persistConfig, menu, onClose, onAbrirAsis
           <input style={x.input} inputMode="tel" placeholder="Teléfono o WhatsApp (opcional)" value={datosNeg.telefono} onChange={(e) => setDatosNeg({ ...datosNeg, telefono: e.target.value })} />
           <input style={x.input} placeholder="Mensaje final (ej: ¡Gracias por tu visita!)" value={datosNeg.mensaje} onChange={(e) => setDatosNeg({ ...datosNeg, mensaje: e.target.value })} />
           <div style={x.hint}>Salen en la cuenta y en el comprobante de venta, que se imprimen en papel de 80 mm o se envían por WhatsApp. El comprobante dice que no es factura electrónica.</div>
-          <button style={x.btnDark} onClick={guardarDatosNeg}>{datosGuardados ? <><Check size={15} /> Guardado</> : "Guardar datos"}</button>
+          <BotonAsync cargando="Guardando…" style={x.btnDark} onClick={guardarDatosNeg}>{datosGuardados ? <><Check size={15} /> Guardado</> : "Guardar datos"}</BotonAsync>
         </Seccion>
 
         </GrupoSecciones>
@@ -675,7 +676,7 @@ export function AjustesPanel({ config, persistConfig, menu, onClose, onAbrirAsis
           {errorCaja && <div style={{ ...x.hint, color: "var(--c-c1442d-t)" }}>{errorCaja}</div>}
           <div style={x.row}>
             <input style={{ ...x.input, flex: 1 }} placeholder={cajas.length > 1 ? "Nueva caja (ej: Caja piso 3)" : "Agregar otra caja (ej: Caja piso 2)"} value={nuevaCaja} onChange={(e) => setNuevaCaja(e.target.value)} onKeyDown={(e) => e.key === "Enter" && agregarCaja()} />
-            <button style={x.btnSmall} onClick={agregarCaja}><Plus size={13} /> Agregar</button>
+            <BotonAsync cargando="Agregando…" style={x.btnSmall} onClick={agregarCaja}><Plus size={13} /> Agregar</BotonAsync>
           </div>
         </Seccion>
 

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { BotonAsync } from "./componentes/BotonAsync.jsx";
 import { Plus, Minus, Check, X, Trash2, Pencil, Search, Boxes, History, ShoppingCart, Copy, Share2, CalendarClock, MapPin, Truck, PackageMinus, Printer } from "lucide-react";
 import { uid, money, fmtNum, estadoStock } from "./logica.js";
 import { vibrar } from "./theme.js";
@@ -304,7 +305,7 @@ export function InventarioView({ insumos, saveInsumo, updateInsumo, deleteInsumo
                 <span style={{ fontSize: 13, color: K.red, fontWeight: 600 }}>¿Eliminar este artículo?</span>
                 <div style={x.row}>
                   <button style={x.btnSmall} onClick={() => setConfirmDel(null)}>No</button>
-                  <button style={{ ...x.btnSmall, background: "var(--danger-solid)", color: "#FFFFFF", border: "none" }} onClick={async () => { await deleteInsumo(ins.id); registrar(`Inventario: eliminó "${ins.nombre}"`); setConfirmDel(null); }}>Sí, eliminar</button>
+                  <BotonAsync cargando="Guardando…" style={{ ...x.btnSmall, background: "var(--danger-solid)", color: "#FFFFFF", border: "none" }} onClick={async () => { await deleteInsumo(ins.id); registrar(`Inventario: eliminó "${ins.nombre}"`); setConfirmDel(null); }}>Sí, eliminar</BotonAsync>
                 </div>
               </div>
             )}
@@ -331,7 +332,7 @@ export function InventarioView({ insumos, saveInsumo, updateInsumo, deleteInsumo
                 <input style={x.input} placeholder="Nota (factura, proveedor…)" value={a.nota} onChange={(e) => setAccion({ ...a, nota: e.target.value })} />
                 <div style={x.row}>
                   <button style={{ ...x.btnGhost, flex: 1 }} onClick={() => setAccion(null)}>Cancelar</button>
-                  <button style={{ ...x.btnDark, flex: 2 }} onClick={() => confirmarMovimiento(ins)}><Check size={14} /> Registrar entrada</button>
+                  <BotonAsync cargando="Guardando…" style={{ ...x.btnDark, flex: 2 }} onClick={() => confirmarMovimiento(ins)}><Check size={14} /> Registrar entrada</BotonAsync>
                 </div>
               </div>
             )}
@@ -347,7 +348,7 @@ export function InventarioView({ insumos, saveInsumo, updateInsumo, deleteInsumo
                 <input style={x.input} placeholder="Nota (opcional)" value={a.nota} onChange={(e) => setAccion({ ...a, nota: e.target.value })} />
                 <div style={x.row}>
                   <button style={{ ...x.btnGhost, flex: 1 }} onClick={() => setAccion(null)}>Cancelar</button>
-                  <button style={{ ...x.btnDark, flex: 2 }} onClick={() => confirmarMovimiento(ins)}><PackageMinus size={14} /> Registrar salida</button>
+                  <BotonAsync cargando="Guardando…" style={{ ...x.btnDark, flex: 2 }} onClick={() => confirmarMovimiento(ins)}><PackageMinus size={14} /> Registrar salida</BotonAsync>
                 </div>
               </div>
             )}
@@ -359,7 +360,7 @@ export function InventarioView({ insumos, saveInsumo, updateInsumo, deleteInsumo
                 <div style={x.row}>
                   <CampoNumero style={{ ...x.input, flex: 1 }} placeholder="Cantidad contada" value={a.valor} onChange={(v) => setAccion({ ...a, valor: v })} />
                   <button style={x.btnGhost} onClick={() => setAccion(null)}>Cancelar</button>
-                  <button style={{ ...x.btnDark, width: "auto" }} onClick={() => confirmarMovimiento(ins)}><Check size={14} /> Listo</button>
+                  <BotonAsync cargando="Guardando…" style={{ ...x.btnDark, width: "auto" }} onClick={() => confirmarMovimiento(ins)}><Check size={14} /> Listo</BotonAsync>
                 </div>
               </div>
             )}

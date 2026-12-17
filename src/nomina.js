@@ -32,6 +32,10 @@ export const sinTarifa = (t) => !t || (t.modo === "dia" ? !num(t.dia) : !num(t.h
 export function pagoTurno(r, tarifa, ahora) {
   const t = tarifa || {};
   if (estadoTurno(r, ahora) !== "cerrado") return { pago: 0, min: 0, extraMin: 0, cuenta: false };
+  if (r.sinReloj) { // turnos anotados sin reloj: cantidad × valor del día
+    const cantidad = num(r.cantidad);
+    return { pago: t.modo === "dia" ? cantidad * valorDia(t, esDominical(r)) : 0, min: 0, extraMin: 0, cuenta: true, turnos: cantidad };
+  }
   const min = duracionMin(r, ahora);
   const extraMin = Math.min(num(r.extraMin), min);
   const dom = esDominical(r);
@@ -51,7 +55,7 @@ export function nominaPorPersona(registros, tarifas, ahora) {
     if (!p) { p = { uid: r.uid, nombre: r.nombre || "", total: 0, turnos: 0, min: 0, extraMin: 0, faltaSalida: 0, sinTarifa: sinTarifa((tarifas || {})[r.uid]) }; mapa.set(r.uid, p); }
     const x = pagoTurno(r, (tarifas || {})[r.uid], ahora);
     if (!x.cuenta) { p.faltaSalida += 1; return; }
-    p.total += x.pago; p.turnos += 1; p.min += x.min; p.extraMin += x.extraMin;
+    p.total += x.pago; p.turnos += x.turnos ?? 1; p.min += x.min; p.extraMin += x.extraMin;
   });
   mapa.forEach((p) => { p.total = Math.round(p.total); });
   return mapa;

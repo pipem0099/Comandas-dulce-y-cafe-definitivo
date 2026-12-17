@@ -87,7 +87,7 @@ export function resumenPorPersona(registros, ahora) {
     const d = duracionMin(r, ahora);
     if (estadoTurno(r, ahora) === "olvido") p.faltaSalida += 1;
     else {
-      p.min += d; p.turnos += 1; p.dias.add(diaDe(r.entradaTs));
+      p.min += d; p.turnos += r.sinReloj ? num(r.cantidad) : 1; p.dias.add(diaDe(r.entradaTs));
       p.extraMin += Math.min(d, Math.max(0, num(r.extraMin)));
       if (r.tipo === "reemplazo") p.reemplazoMin += d; else p.normalMin += d;
     }
@@ -127,7 +127,7 @@ export function validarTurno({ entradaTs, salidaTs, extraMin }, otros = [], ahor
   } else if (num(extraMin) > 0) return "Para anotar horas extra primero marca la salida.";
   const fin = num(salidaTs) > 0 ? salidaTs : Infinity;
   const choca = otros.some((o) => {
-    if (estadoTurno(o, ahora) === "olvido") return false;
+    if (o.sinReloj || estadoTurno(o, ahora) === "olvido") return false;
     const oFin = num(o.salidaTs) > 0 ? o.salidaTs : Infinity;
     return entradaTs < oFin && o.entradaTs < fin;
   });
@@ -153,7 +153,7 @@ export function csvHoras(registros, ahora) {
   orden.forEach((r) => {
     const e = estadoTurno(r, ahora), d = duracionMin(r, ahora);
     filas.push([
-      r.nombre || "", fechaCsv(r.entradaTs), horaCsv(r.entradaTs), e === "cerrado" ? horaCsv(r.salidaTs) : e === "abierto" ? "(sigue trabajando)" : "(falta marcar salida)",
+      r.nombre || "", fechaCsv(r.entradaTs), r.sinReloj ? `${num(r.cantidad)} turno` : horaCsv(r.entradaTs), r.sinReloj ? "" : e === "cerrado" ? horaCsv(r.salidaTs) : e === "abierto" ? "(sigue trabajando)" : "(falta marcar salida)",
       num2(d), num2(Math.min(d, num(r.extraMin))), r.tipo === "reemplazo" ? "Reemplazo" : "Normal", r.nota || "",
     ].map(csv).join(";"));
   });

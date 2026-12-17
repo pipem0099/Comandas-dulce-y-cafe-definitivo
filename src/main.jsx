@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { aplicarMarca } from "./theme.js";
+import { colorInicial } from "./miColor.js";
 import { leerMarcaCache } from "./marcaCache.js";
 import "./index.css";
 import App from "./App.jsx";
@@ -12,7 +13,8 @@ import { instalarCapturaDeErrores } from "./errores.js";
 
 // Marca (color y tipografía) de este negocio, desde el primer instante
 const marcaGuardada = leerMarcaCache();
-if (marcaGuardada && marcaGuardada.marca) aplicarMarca(marcaGuardada.marca);
+const colorPropio = colorInicial();
+if (colorPropio || (marcaGuardada && marcaGuardada.marca)) aplicarMarca({ ...(marcaGuardada && marcaGuardada.marca), ...(colorPropio ? { color: colorPropio } : {}) });
 
 // "Instalar la app": Chrome avisa cuando se puede; el menú de usuario ofrece el botón.
 window.addEventListener("beforeinstallprompt", (e) => {

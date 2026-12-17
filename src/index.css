@@ -714,3 +714,11 @@ html[data-scrolled] [data-barra-superior] { box-shadow: 0 1px 0 var(--chrome-lin
 .bill-edit { display: flex; flex-direction: column; gap: 8px; }
 .bill-et { font-size: 12px; font-weight: 700; color: var(--c-8a8272-t); }
 .bill-input { padding: 12px 14px; font-size: 16px; border-radius: var(--r-ctl); border: 1px solid var(--c-e4dfce-o); background: var(--c-fffdf8-b); color: var(--c-242019-t); }
+
+/* Botón ocupado: el contenido sigue ocupando su sitio (invisible) y encima va el giro con el texto */
+button[aria-busy="true"] > span[aria-hidden="true"] > * { visibility: hidden; }
+button[aria-busy="true"] { color: transparent !important; }
+.btn-cargando { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--c-242019-t); white-space: nowrap; overflow: hidden; visibility: visible; }
+.btn-giro { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: btn-gira .7s linear infinite; }
+@keyframes btn-gira { to { transform: rotate(360deg); } }
+.badge-extra { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--c-b98a2e-t); background: var(--c-fbefd9-b); }

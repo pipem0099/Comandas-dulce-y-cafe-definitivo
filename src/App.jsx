@@ -10,6 +10,8 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { aplicarMarca } from "./theme.js";
+import { useMiColor, olvidarUltimo } from "./miColor.js";
+import { mostrarNotificacionSistema } from "./avisos.js";
 import { esExterna, etiquetaExterna } from "./logica.js";
 import { observarConexion, estaConectado, subscribeShared, saveShared, subscribeCollection, subscribeCollectionWhere, subscribeCollectionSince, getCollectionAll, getCollectionRange, getRecord, saveRecord, saveRecords, deleteRecord, updateRecord, ajustarStock, guardarPedidoYStock, observarSesion, cerrarSesion, updateShared, ultimoErrorDeEscritura, observarPendientes, borrarColeccion } from "./firebase.js";
 import { TopBar, BarraInferior, Lateral, itemsNavegacion } from "./componentes/BarraSuperior.jsx";
@@ -179,7 +181,7 @@ export default function App() {
   // Solo cajero y administrador leen las deudas (las reglas lo exigen); se descargan únicamente las pendientes.
   useEffect(() => { if (veDeudas) return subscribeCollectionWhere("deudas", "estado", "pendiente", setDeudas); setDeudas([]); }, [veDeudas]);
   const usuarioActual = useMemo(
-    () => (accesoOk ? { uid: sesion.uid, nombre: perfil.nombre, correo: perfil.correo || sesion.email, roles: rolesDe(perfil), propietario: perfil.propietario === true } : null),
+    () => (accesoOk ? { uid: sesion.uid, nombre: perfil.nombre, correo: perfil.correo || sesion.email, roles: rolesDe(perfil), propietario: perfil.propietario === true, color: perfil.color || null } : null),
     [accesoOk, sesion, perfil]
   );
   // Al entrar, cada quien cae directo en su sección: un mesero no tiene por qué terminar en Caja,
@@ -195,7 +197,7 @@ export default function App() {
     else if (m && !c) setRole("mesero");
     else if (c && !m) setRole("caja");
   }, [usuarioActual]);
-  const cerrarSesionYRecargar = async () => { await cerrarSesion(); window.location.reload(); };
+  const cerrarSesionYRecargar = async () => { olvidarUltimo(); await cerrarSesion(); window.location.reload(); };
 
 
   useEffect(() => {
@@ -361,6 +363,7 @@ export default function App() {
     setTurnos((prev) => { const i = prev.findIndex((t) => t.id === turno.id); if (i === -1) return [...prev, turno]; const next = [...prev]; next[i] = turno; return next; });
     const ok = await saveRecord("turnos", turno.id, turno);
     if (!ok) avisarErrorGuardado(MSG_SIN_CONEXION);
+    return ok;
   }, [avisarErrorGuardado]);
 
   const saveInsumo = useCallback(async (ins) => {
@@ -425,23 +428,39 @@ export default function App() {
 
   // Alertas del administrador (se recalculan cada minuto y cuando cambian los datos)
   const esAdminActual = !!usuarioActual && tieneRol(usuarioActual, "admin");
+  const [horasEquipo, setHorasEquipo] = useState(null);
+  const [tarifasEquipo, setTarifasEquipo] = useState(null);
+  useEffect(() => {
+    if (!esAdminActual) { setHorasEquipo(null); setTarifasEquipo(null); return undefined; }
+    const a = subscribeShared("horasTrabajo", {}, setHorasEquipo), b = subscribeShared("tarifasPersonal", {}, setTarifasEquipo);
+    return () => { if (a) a(); if (b) b(); };
+  }, [esAdminActual]);
   const minutoActual = Math.floor(Date.now() / 60000);
   const alertas = useMemo(
-    () => (esAdminActual ? calcularAlertas({ turnoAbierto: turnosAbiertos[0] || null, cuentas, orders, menu, insumos, errores, config, deudas, mesas }) : []),
+    () => (esAdminActual ? calcularAlertas({ horas: horasEquipo, tarifas: tarifasEquipo, turnoAbierto: turnosAbiertos[0] || null, cuentas, orders, menu, insumos, errores, config, deudas, mesas }) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [esAdminActual, turnosAbiertos, cuentas, orders, deudas, menu, insumos, errores, config, mesas, minutoActual]
+    [esAdminActual, turnosAbiertos, cuentas, orders, deudas, menu, insumos, errores, config, mesas, minutoActual, horasEquipo, tarifasEquipo]
   );
+  // Aviso de horas extra: UNA sola vez por turno en este dispositivo
+  useEffect(() => {
+    alertas.filter((a) => a.id.startsWith("extra-")).forEach((a) => {
+      try { if (localStorage.getItem(`aviso_${a.id}`)) return; localStorage.setItem(`aviso_${a.id}`, "1"); } catch (e) {}
+      islaCritica({ id: a.id, texto: a.titulo, detalle: a.detalle });
+      mostrarNotificacionSistema(a.titulo, a.detalle);
+    });
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   // Una alerta urgente NUEVA se anuncia con un aviso (la primera carga no, para no recibir una avalancha al entrar)
   const alertasVistas = useRef(null);
   useEffect(() => {
     if (!esAdminActual) return;
     const ids = new Set(alertas.map((a) => a.id));
-    if (alertasVistas.current) alertas.filter((a) => a.nivel === "alta" && !alertasVistas.current.has(a.id)).forEach((a) => islaCritica({ id: a.id, texto: a.titulo, detalle: a.detalle }));
+    if (alertasVistas.current) alertas.filter((a) => a.nivel === "alta" && !a.id.startsWith("extra-") && !alertasVistas.current.has(a.id)).forEach((a) => islaCritica({ id: a.id, texto: a.titulo, detalle: a.detalle }));
     alertasVistas.current = ids;
   }, [alertas, esAdminActual]);
 
   // Color, tipografía y logo del negocio (Ajustes → Marca): se aplican en todos los dispositivos.
-  useEffect(() => { aplicarMarca(config.marca); }, [config.marca]);
+  const miColor = useMiColor(usuarioActual);
+  useEffect(() => { aplicarMarca(miColor ? { ...config.marca, color: miColor } : config.marca); }, [config.marca, miColor]);
   // Se recuerda en este dispositivo para que la carga y el ingreso salgan ya con la marca.
   useEffect(() => { if (loaded) guardarMarcaCache(config.businessName, config.marca); }, [loaded, config.businessName, config.marca]);
   const esAdminApp = !!usuarioActual && tieneRol(usuarioActual, "admin");
@@ -537,7 +556,7 @@ export default function App() {
     else if (d.tipo === "dia") { setAbrirTabCaja({ tab: "historial", foco: { tipo: "dia", dia: d.dia }, n: Date.now() }); setVista(null); setSaliendoVista(false); cambiarRol("caja"); }
   };
   const irDesdeAlerta = (v, alerta) => {
-    if (["menu", "mesas", "equipo", "respaldos", "ajustes", "analisis"].includes(v)) { if (v === "menu" && alerta && alerta.productoId) setFocoProducto({ id: alerta.productoId, n: Date.now() }); abrirVista(v); }
+    if (["menu", "mesas", "equipo", "respaldos", "ajustes", "analisis", "horas"].includes(v)) { if (v === "menu" && alerta && alerta.productoId) setFocoProducto({ id: alerta.productoId, n: Date.now() }); abrirVista(v); }
     else { if (v === "caja" && alerta && alerta.tab) setAbrirTabCaja({ tab: alerta.tab, foco: alerta.foco || null, n: Date.now() }); cambiarRol(v); }
   };
 
@@ -551,7 +570,7 @@ export default function App() {
       </React.Suspense>
       {movil && !ocultarNav && <TopBar config={config} usuarioActual={usuarioActual} online={online && conexion.conectado} alertas={alertas} onIrAlerta={irDesdeAlerta} onIr={abrirVista} onSalir={cerrarSesionYRecargar} />}
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: movil ? "column" : "row" }}>
-        {!movil && !ocultarNav && <Lateral items={items} role={role} setRole={tocarSeccion} config={config} usuarioActual={usuarioActual} online={online && conexion.conectado} alertas={alertas} onIrAlerta={irDesdeAlerta} ancho={dispositivo === "escritorio"} onIr={abrirVista} onSalir={cerrarSesionYRecargar} />}
+        {!movil && !ocultarNav && <Lateral items={items} role={vista ? null : role} setRole={tocarSeccion} config={config} usuarioActual={usuarioActual} online={online && conexion.conectado} alertas={alertas} onIrAlerta={irDesdeAlerta} ancho={dispositivo === "escritorio"} onIr={abrirVista} onSalir={cerrarSesionYRecargar} />}
         <div ref={contenidoRef} style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
       <AvisoRelevo turno={(usuarioActual && turnosAbiertos.find((t) => t.relevo && t.relevo.aUid === usuarioActual.uid)) || turnoAbierto} usuarioActual={usuarioActual} />
       <BannerConexion conexion={conexion} esAdmin={esAdminApp} cuentas={cuentas} mesas={mesas} />
@@ -641,7 +660,7 @@ export default function App() {
       </div>
         </div>
       </div>
-      {movil && !ocultarNav && <BarraInferior items={items} role={role} setRole={tocarSeccion} />}
+      {movil && !ocultarNav && <BarraInferior items={items} role={vista ? null : role} setRole={tocarSeccion} />}
     </div>
   );
 }
