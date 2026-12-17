@@ -1,4 +1,5 @@
 import React from "react";
+import { BotonAsync } from "../../componentes/BotonAsync.jsx";
 import { createPortal } from "react-dom";
 import { Clock } from "lucide-react";
 import { Hoja } from "../../componentes/Hoja.jsx";
@@ -29,9 +30,9 @@ export function HojaSaldoPendiente({ abierta, onCerrar, mesas, cuenta, restante,
             <input style={styles.editInput} placeholder="Cédula o documento (opcional)" maxLength={30} value={doc} onChange={(e) => onCliente("doc", e.target.value)} />
             <input style={styles.editInput} placeholder="Nota (opcional, ej. “vuelve el viernes”)" maxLength={300} value={nota} onChange={(e) => onCliente("nota", e.target.value)} />
             {!clienteListo && <div style={styles.closeConfirmText}>Escribe al menos un nombre, un teléfono o un documento para poder cobrarle después.</div>}
-            <button style={{ ...styles.sendBtn, opacity: clienteListo && !guardando ? 1 : 0.4 }} disabled={!clienteListo || guardando} onClick={onConfirmar}>
+            <BotonAsync cargando="Procesando…" style={{ ...styles.sendBtn, opacity: clienteListo && !guardando ? 1 : 0.4 }} disabled={!clienteListo || guardando} onClick={onConfirmar}>
               <Clock size={15} /> {guardando ? "Guardando…" : "Confirmar y liberar mesa"}
-            </button>
+            </BotonAsync>
             <button style={styles.cancelEditBtn} onClick={cerrarHoja}>Cancelar</button>
           </>
         )}
