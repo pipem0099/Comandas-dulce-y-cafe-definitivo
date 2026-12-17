@@ -67,7 +67,7 @@ export function HojaConfirmarCobro({ datos, onCerrar, onConfirmar, titulo, detal
             {total !== datos.monto && <div style={styles.saldoFila}><span>Total de la cuenta</span><b>{money(total)}</b></div>}
             {quedara > 0 && <div style={styles.saldoFila}><span>Quedará por cobrar</span><b>{money(quedara)}</b></div>}
           </div>
-          <button style={{ ...styles.sendBtn, opacity: cobrando || faltaPersonas || faltaReferencia ? 0.4 : 1 }} disabled={cobrando || faltaPersonas || faltaReferencia} onClick={onConfirmar}>
+          <button autoFocus data-atajo="confirmar" style={{ ...styles.sendBtn, opacity: cobrando || faltaPersonas || faltaReferencia ? 0.4 : 1 }} disabled={cobrando || faltaPersonas || faltaReferencia} onClick={onConfirmar}>
             <Lock size={15} /> Sí, cobrar {money(datos.monto)}
           </button>
           <button style={styles.cancelEditBtn} onClick={cerrarHoja}>Revisar de nuevo</button>
