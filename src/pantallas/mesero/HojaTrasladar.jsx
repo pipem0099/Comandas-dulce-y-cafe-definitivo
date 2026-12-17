@@ -18,7 +18,7 @@ export function HojaTrasladar({ origen, pisos = [], pisoActual, onPiso, libres, 
     vibrar(30);
     setFase("ok");
     // un instante para que se vea el ✓ y luego se hace el traslado real
-    setTimeout(() => { onConfirmar(destino.id); }, 700);
+    setTimeout(async () => { try { await onConfirmar(destino.id); } finally { enCurso.current = false; } }, 700);
   };
 
   return (
@@ -67,7 +67,7 @@ export function HojaTrasladar({ origen, pisos = [], pisoActual, onPiso, libres, 
           <div className="tr-pie">
             <button className="tr-cancelar" onClick={() => cerrar()} disabled={fase === "ok"}>Cancelar</button>
             <button className={"tr-confirmar" + (fase === "ok" ? " ok" : "")} disabled={!destino || fase === "ok"} onClick={confirmar}>
-              {fase === "ok" ? <><Check size={18} /> Trasladada</> : destino ? `Trasladar a ${destino.nombre}` : "Elige la mesa destino"}
+              {fase === "ok" ? <><span className="btn-giro" /> Trasladando…</> : destino ? `Trasladar a ${destino.nombre}` : "Elige la mesa destino"}
             </button>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import React from "react";
+import { BotonAsync } from "../../componentes/BotonAsync.jsx";
 import { Hoja } from "../../componentes/Hoja.jsx";
 import { styles } from "../../estilos.js";
 import { mesaNombre } from "../../utilidades.js";
@@ -12,7 +13,7 @@ export function HojaLiberarMesa({ liberarCuenta, setLiberarCuenta, mesas, libera
     <>
                 <div className="ms-hoja-titulo grande">{mesaNombre(mesas, liberarCuenta.mesa)} ya pagó</div>
                 <div className="ms-hoja-sub detalle">La cuenta está cobrada y la mesa sigue ocupada hasta que se libere. Libérala cuando el cliente ya se haya ido.</div>
-                <button style={styles.sendBtn} onClick={() => liberarMesa(liberarCuenta)}>Liberar mesa</button>
+                <BotonAsync cargando="Liberando…" style={styles.sendBtn} onClick={() => liberarMesa(liberarCuenta)}>Liberar mesa</BotonAsync>
                 <button style={styles.cancelEditBtn} onClick={() => { const m = liberarCuenta.mesa; setLiberarCuenta(null); enterMesa(m); }}>Siguen aquí · pedir más</button>
                 <button style={styles.cancelEditBtn} onClick={cerrarHoja}>Cancelar</button>
               </>
