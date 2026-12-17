@@ -39,14 +39,26 @@ const igual = (ruta) => {
   const c = ruta.split("/").reduce((acc, k) => `${acc}.child('${k}')`, "");
   return `newData${c}.val() === data${c}.val()`;
 };
-const MAX_PAGOS = 10; // se protegen hasta 10 pagos por cuenta
+const MAX_PAGOS = 40; // se protegen hasta 40 pagos por cuenta; fuera del administrador nadie puede pasar de ahí
+const TOPE_PAGOS = `!newData.child('pagos').child('${MAX_PAGOS}').exists()`;
 const pagosIguales = Array.from({ length: MAX_PAGOS }, (_, i) => [igual(`pagos/${i}/monto`), igual(`pagos/${i}/metodoPago`)]).flat().join(" && ");
 const DINERO_INTACTO = [igual("pagadaTs"), igual("montoCancelado"), igual("descuento/monto"), igual("propina/monto"), pagosIguales].join(" && ");
 
 /* Cuentas: el administrador todo; el cajero todo menos descuentos; el resto de la sala solo cuentas ABIERTAS y sin tocar dinero. */
 const CUENTA_ADMIN = ADMIN;
-const CUENTA_CAJERO = `${COBRA} && newData.exists() && ${igual("descuento/monto")}`;
-const CUENTA_SALA = `${SALON} && newData.exists() && (newData.child('estado').val() === data.child('estado').val() || ((!data.exists() || data.child('estado').val() === 'abierta') && (newData.child('estado').val() === 'abierta' || newData.child('estado').val() === 'fusionada'))) && ${DINERO_INTACTO}`;
+/* El cajero AGREGA pagos, pero lo ya cobrado solo lo puede cambiar durante el rato de «Deshacer». Después, solo el administrador. */
+const VENTANA = 600000; // 10 minutos
+const reciente = (ruta) => `data${ruta.split("/").map((k) => `.child('${k}')`).join("")}.val() > now - ${VENTANA}`;
+const PAGOS_FIRMES = Array.from({ length: MAX_PAGOS }, (_, i) => {
+  const p = `.child('pagos').child('${i}')`;
+  const intacto = ["monto", "metodoPago", "ts"].map((c) => igual(`pagos/${i}/${c}`)).join(" && ");
+  const horaValida = `(!newData${p}.child('ts').exists() || newData${p}.child('ts').val() <= now + ${VENTANA})`; // sin horas del futuro, que dejarían el pago editable
+  return `((!data${p}.exists() && ${horaValida}) || (${intacto}) || (${reciente(`pagos/${i}/ts`)} && ${horaValida}))`;
+}).join(" && ");
+const CIERRE_FIRME = `(data.child('estado').val() !== 'pagada' || (${igual("estado")} && ${igual("pagadaTs")}) || ${reciente("pagadaTs")})`;
+const CANCELADA_FIRME = `(data.child('estado').val() !== 'cancelada' || (${igual("estado")} && ${igual("montoCancelado")}) || ${reciente("canceladaTs")})`;
+const CUENTA_CAJERO = `${COBRA} && newData.exists() && ${igual("descuento/monto")} && ${TOPE_PAGOS} && ${CIERRE_FIRME} && ${CANCELADA_FIRME} && ${PAGOS_FIRMES}`;
+const CUENTA_SALA = `${SALON} && newData.exists() && (newData.child('estado').val() === data.child('estado').val() || ((!data.exists() || data.child('estado').val() === 'abierta') && (newData.child('estado').val() === 'abierta' || newData.child('estado').val() === 'fusionada'))) && ${TOPE_PAGOS} && ${DINERO_INTACTO}`;
 
 /* Cuentas pendientes (deudas): leen y cobran el cajero y el administrador. El cajero puede CREAR una deuda y cobrarla (el saldo solo baja),
    pero no condonarla, no borrarla, no cambiar cuánto se debe ni a quién, y no tocar una deuda ya resuelta. Condonar y borrar: solo el administrador. */
@@ -83,6 +95,8 @@ const reglas = {
         activo: { ".validate": "newData.isBoolean()" },
         propietario: { ".validate": "newData.isBoolean()" },
         nombre: { ".validate": "newData.isString() && newData.val().length <= 80" },
+        // Cada persona elige SU color (solo ese campo).
+        color: { ".write": `${ACTIVO} && auth.uid === $uid`, ".validate": "newData.isString() && newData.val().length <= 20" },
         roles: { $r: { ".validate": "newData.isBoolean()" } },
       },
     },
@@ -211,7 +225,7 @@ const reglas = {
       $uid: {
         ".read": `${ACTIVO} && auth.uid === $uid`,
         $id: {
-          ".write": `${ADMIN} || (${ACTIVO} && auth.uid === $uid && newData.exists() && ((!data.exists() && !newData.child('salidaTs').exists() && !newData.child('extraMin').exists() && !newData.child('festivo').exists() && newData.child('entradaTs').val() >= now - 86400000 && newData.child('entradaTs').val() <= now + 60000) || (data.exists() && !data.child('salidaTs').exists() && newData.child('salidaTs').exists() && newData.child('salidaTs').val() <= now + 60000 && newData.child('salidaTs').val() >= data.child('entradaTs').val() && ${igual("entradaTs")} && ${igual("uid")} && ${igual("tipo")} && ${igual("nota")} && !newData.child('extraMin').exists() && ${igual("festivo")})))`,
+          ".write": `${ADMIN} || (${ACTIVO} && auth.uid === $uid && newData.exists() && ((!data.exists() && !newData.child('salidaTs').exists() && !newData.child('extraMin').exists() && !newData.child('festivo').exists() && !newData.child('sinReloj').exists() && !newData.child('cantidad').exists() && newData.child('entradaTs').val() >= now - 86400000 && newData.child('entradaTs').val() <= now + 60000) || (data.exists() && !data.child('salidaTs').exists() && newData.child('salidaTs').exists() && newData.child('salidaTs').val() <= now + 60000 && newData.child('salidaTs').val() >= data.child('entradaTs').val() && ${igual("entradaTs")} && ${igual("uid")} && ${igual("tipo")} && ${igual("nota")} && !newData.child('extraMin').exists() && ${igual("festivo")})))`,
           ".validate": "newData.hasChildren(['uid','entradaTs']) && newData.child('uid').val() === $uid && (!newData.child('salidaTs').exists() || newData.child('salidaTs').val() >= newData.child('entradaTs').val())",
           uid: { ".validate": "newData.isString()" },
           nombre: { ".validate": "newData.isString() && newData.val().length <= 80" },
@@ -219,6 +233,8 @@ const reglas = {
           salidaTs: { ".validate": "newData.isNumber()" },
           extraMin: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1440" },
           tipo: { ".validate": "newData.isString() && (newData.val() === 'normal' || newData.val() === 'reemplazo')" },
+          sinReloj: { ".validate": "newData.isBoolean()" },
+          cantidad: { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 3" },
           festivo: { ".validate": "newData.isBoolean()" }, // día festivo: se paga como dominical (solo lo marca el administrador)
           nota: { ".validate": "newData.isString() && newData.val().length <= 200" },
           creadoPor: { ".validate": "newData.isString() && newData.val().length <= 80" },
@@ -241,6 +257,9 @@ const reglas = {
         horaExtraDominical: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
         dia: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
         diaDominical: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
+        turnoHoras: { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 24" },
+        avisarExtra: { ".validate": "newData.isBoolean()" },
+        turnoDesde: { ".validate": "newData.isNumber()" },
         $otro: { ".validate": false },
       },
     },

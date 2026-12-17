@@ -79,5 +79,18 @@ ok(archivo.includes('"Ana";"01/12/2026";"08:00";"17:00";"9";"1";"Normal"'), "fil
 ok(archivo.includes("(falta marcar salida)"), "marca la salida olvidada");
 ok(archivo.includes('"TOTALES"'), "trae los totales");
 
+// jornada, extras y turnos sin reloj
+const { conExtra, parcheSalida, turnosEnExtra, reloj } = await import("../src/turnos.js");
+const { pagoTurno } = await import("../src/nomina.js");
+const e0 = t("2026-12-09", "06:00"), turno9 = { id: "x", uid: "a", entradaTs: e0, salidaTs: e0 + 9 * H };
+igual(parcheSalida(turno9, { turnoHoras: 8 }, e0 + 9 * H).extraMin, 60, "9 h con jornada de 8 dan 60 min extra");
+igual(conExtra(turno9, { turnoDesde: e0 + 1 }, AHORA).extraMin, undefined, "lo anterior a la configuración no cambia");
+igual(conExtra(turno9, { turnoDesde: e0 }, AHORA).extraMin, 60, "lo posterior separa las extra solo");
+igual(conExtra({ ...turno9, extraMin: 0 }, { turnoDesde: e0 }, AHORA).extraMin, 0, "un cero puesto a mano se respeta");
+igual(turnosEnExtra([{ id: "y", uid: "a", entradaTs: AHORA - 8.5 * H }], {}, AHORA).length, 1, "avisa al pasar 8 h");
+igual(turnosEnExtra([{ id: "y", uid: "a", entradaTs: AHORA - 8.5 * H }], { a: { avisarExtra: false } }, AHORA).length, 0, "respeta el aviso apagado");
+igual(reloj(255), "04h 15m", "formato de reloj");
+igual(pagoTurno({ entradaTs: e0, salidaTs: e0, sinReloj: true, cantidad: 0.5 }, { modo: "dia", dia: 50000 }, AHORA).pago, 25000, "medio turno paga medio día");
+
 console.log(fallos ? `✘ ${fallos} de ${total} pruebas de horas fallaron.` : `✔ ${total} de ${total} pruebas de horas cumplen lo esperado.`);
 process.exit(fallos ? 1 : 0);

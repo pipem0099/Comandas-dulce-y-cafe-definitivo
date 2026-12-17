@@ -185,6 +185,30 @@ const SI = true, NO = false;
 const cuentaAbierta = (extra = {}) => ({ id: "c1", mesa: "1", ts: 1000, estado: "abierta", mesero: "Ana", ...extra });
 const pagoEf = { metodoPago: "efectivo", monto: 9000 };
 
+/* — Cobros ya registrados — */
+const hace = (min) => Date.now() - min * 60000;
+const cobrada = (min, extra = {}) => cuentaAbierta({ id: "c7", estado: "pagada", pagadaTs: hace(min), pagos: [{ id: "p1", ts: hace(min), metodoPago: "efectivo", monto: 9000 }], ...extra });
+const once = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, ts: hace(60), metodoPago: "efectivo", monto: 100 }));
+BASE.cuentas.c7 = cobrada(60);
+BASE.cuentas.c8 = cobrada(1, { id: "c8" });
+BASE.cuentas.c9x = cuentaAbierta({ id: "c9x", pagos: once });
+caso("Cobros firmes", "cajero", "NO baja un pago de hace una hora", "set", "cuentas/c7", { ...BASE.cuentas.c7, pagos: [{ ...BASE.cuentas.c7.pagos[0], monto: 1000 }] }, NO);
+caso("Cobros firmes", "cajero", "NO borra un pago de hace una hora", "set", "cuentas/c7", { ...BASE.cuentas.c7, pagos: null }, NO);
+caso("Cobros firmes", "cajero", "NO reabre una cuenta cobrada hace una hora", "set", "cuentas/c7", { ...BASE.cuentas.c7, estado: "abierta" }, NO);
+caso("Cobros firmes", "cajero", "SÍ deshace un cobro recién hecho", "set", "cuentas/c8", cuentaAbierta({ id: "c8" }), SI);
+caso("Cobros firmes", "cajero", "SÍ libera la mesa de una cuenta vieja", "set", "cuentas/c7", { ...BASE.cuentas.c7, liberada: true }, SI);
+caso("Cobros firmes", "cajero", "SÍ agrega un pago después de otros 12", "set", "cuentas/c9x", { ...BASE.cuentas.c9x, pagos: [...once, { id: "n", ts: hace(0), metodoPago: "tarjeta", monto: 100 }] }, SI);
+caso("Cobros firmes", "mesero", "NO cambia el pago número 12", "set", "cuentas/c9x", { ...BASE.cuentas.c9x, pagos: once.map((p, i) => (i === 11 ? { ...p, monto: 1 } : p)) }, NO);
+caso("Cobros firmes", "admin2", "SÍ corrige un pago viejo", "set", "cuentas/c7", { ...BASE.cuentas.c7, estado: "abierta" }, SI);
+
+/* — Color propio y jornada — */
+caso("Jornada y color", "mesero", "SÍ cambia su propio color", "set", "perfiles/mesero/color", "vino", SI);
+caso("Jornada y color", "mesero", "NO cambia el color de otro", "set", "perfiles/cajero/color", "vino", NO);
+caso("Jornada y color", "mesero", "NO se da el rol de administrador", "set", "perfiles/mesero/roles/admin", true, NO);
+caso("Jornada y color", "admin2", "SÍ guarda jornada y aviso en las tarifas", "set", "tarifasPersonal/mesero", { modo: "dia", dia: 50000, turnoHoras: 8, avisarExtra: true, turnoDesde: 1 }, SI);
+caso("Jornada y color", "admin2", "SÍ anota medio turno sin reloj", "set", "horasTrabajo/mesero/mt", { uid: "mesero", entradaTs: 1000, salidaTs: 1000, sinReloj: true, cantidad: 0.5, tipo: "normal" }, SI);
+caso("Jornada y color", "mesero", "NO se anota turnos sin reloj", "set", "horasTrabajo/mesero/mt2", { uid: "mesero", entradaTs: Date.now(), sinReloj: true, cantidad: 3, tipo: "normal" }, NO);
+
 /* — Lo que el trabajo normal necesita (TODO esto debe seguir funcionando) — */
 caso("Uso normal", "mesero", "abre una cuenta nueva", "set", "cuentas/c9", { id: "c9", mesa: "3", ts: 5, estado: "abierta", mesero: "Ana" }, SI);
 caso("Uso normal", "mesero", "junta una mesa a su cuenta", "set", "cuentas/c1", cuentaAbierta({ mesasExtra: ["2"] }), SI);
