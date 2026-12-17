@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { X, Sun, Moon, Palette, UserRound, Settings, SlidersHorizontal, Users, KeyRound, Download, LogOut, ChevronRight, Check, UtensilsCrossed, LayoutGrid, DatabaseBackup, BookOpen, Keyboard, BarChart3, Printer, FileCheck2, Wallet, Clock } from "lucide-react";
 import { AyudaRoles } from "./AyudaRoles.jsx";
 import { HojaAtajos } from "./HojaAtajos.jsx";
 import { MisPropinas } from "./MisPropinas.jsx";
 import { MisHoras } from "./MisHoras.jsx";
-import { guardarTema, temaGuardado, vibrar } from "../theme.js";
+import { guardarTema, temaGuardado, vibrar, ACENTOS } from "../theme.js";
+import { useMiColor, guardarMiColor } from "../miColor.js";
 import { enviarCorreoCambioClave } from "../firebase.js";
 import { rolesLabel } from "../utilidades.js";
 import { VERSION } from "../constantes.js";
@@ -49,6 +51,8 @@ export function MenuUsuario({ usuarioActual, config, onCerrar, onIr, onSalir }) 
     return () => window.removeEventListener("instalar-disponible", alLlegar);
   }, []);
 
+  const color = useMiColor(usuarioActual);
+  const elegirColor = async (k) => { if (!(await guardarMiColor(usuarioActual.uid, k))) setAviso("El color quedó solo en este equipo."); };
   const elegirTema = (id) => { vibrar(); guardarTema(id); setTema(id); };
   const cambiarClave = async () => {
     setAviso(""); setEnviando(true);
@@ -126,6 +130,15 @@ export function MenuUsuario({ usuarioActual, config, onCerrar, onIr, onSalir }) 
 
         {seccion === "cuenta" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ ...s.confirmar, gap: 8 }}>
+              <div style={s.filaTitulo}>Mi color</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {Object.entries(ACENTOS).map(([k, a]) => (
+                  <button key={k} aria-label={a.nombre} aria-pressed={color === k} onClick={() => elegirColor(k)} style={{ width: 36, height: 36, borderRadius: 18, background: a.c, border: `3px solid ${color === k ? K.ink : "transparent"}`, cursor: "pointer" }} />
+                ))}
+              </div>
+              {color && <button style={s.btnGhost} onClick={() => elegirColor(null)}>Usar el del negocio</button>}
+            </div>
             <div style={s.grupo}>
               <Fila icon={Clock} titulo="Mis horas" sub="Marca tu entrada y tu salida" onClick={() => setVerHoras(true)} />
               <Fila icon={Wallet} titulo="Mis propinas" sub="Lo pendiente y lo que ya te entregaron" onClick={() => setVerPropinas(true)} />
@@ -142,7 +155,7 @@ export function MenuUsuario({ usuarioActual, config, onCerrar, onIr, onSalir }) 
                 <div style={{ fontSize: 12.5, color: K.muted, lineHeight: 1.45 }}>Te llegará un enlace a <b style={{ color: K.sub }}>{usuarioActual.correo}</b>. Desde ahí creas la clave nueva; la actual sigue funcionando hasta que la cambies.</div>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button style={s.btnGhost} onClick={() => setConfirmClave(false)}>Cancelar</button>
-                  <button style={{ ...s.btnSalir, background: "var(--accent)", opacity: enviando ? 0.6 : 1 }} disabled={enviando} onClick={cambiarClave}>{enviando ? "Enviando…" : "Enviar correo"}</button>
+                  <BotonAsync cargando="Enviando…" style={{ ...s.btnSalir, background: "var(--accent)", opacity: enviando ? 0.6 : 1 }} disabled={enviando} onClick={cambiarClave}>{enviando ? "Enviando…" : "Enviar correo"}</BotonAsync>
                 </div>
               </div>
             )}

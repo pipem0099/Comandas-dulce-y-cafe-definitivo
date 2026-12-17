@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { Camera, FileText, Loader2, AlertTriangle, Check, X } from "lucide-react";
 import { Hoja } from "./Hoja.jsx";
 import { CampoMonto } from "./Comunes.jsx";
@@ -157,9 +158,9 @@ export function MenuDesdeFoto({ menu, persistMenu, onCerrar }) {
               {sinPrecio > 0 && <div style={{ fontSize: 12.5, color: "var(--c-8a611a-t)" }}>⚠ {sinPrecio} producto{sinPrecio === 1 ? "" : "s"} sin precio: se agregarán en $0 y podrás ponerles el precio después.</div>}
               <div style={{ display: "flex", gap: 8 }}>
                 <button style={{ flex: 1, minHeight: 46, borderRadius: 12, border: "none", background: "var(--c-ede7d8-b)", color: "var(--c-242019-t)", fontWeight: 600, cursor: "pointer" }} onClick={() => setPaso("inicio")}>Otra foto</button>
-                <button style={{ flex: 2, minHeight: 46, borderRadius: 12, border: "none", background: "var(--seg-on-bg)", color: "var(--seg-on-fg)", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, opacity: marcadas === 0 || guardando ? 0.5 : 1 }} disabled={marcadas === 0 || guardando} onClick={agregar}>
+                <BotonAsync cargando="Agregando…" style={{ flex: 2, minHeight: 46, borderRadius: 12, border: "none", background: "var(--seg-on-bg)", color: "var(--seg-on-fg)", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, opacity: marcadas === 0 || guardando ? 0.5 : 1 }} disabled={marcadas === 0 || guardando} onClick={agregar}>
                   <Check size={16} /> Agregar {marcadas} al menú
-                </button>
+                </BotonAsync>
               </div>
             </>
           )}

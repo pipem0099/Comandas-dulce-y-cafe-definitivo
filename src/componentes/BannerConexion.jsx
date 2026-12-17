@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { createPortal } from "react-dom";
 import { styles } from "../estilos.js";
 import { IslaHost } from "./Isla.jsx";
@@ -44,8 +45,8 @@ export function BannerConexion({ conexion, esAdmin, cuentas, mesas }) {
                       <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: "var(--c-fffdf8-b)", border: "1px solid var(--c-b98a2e-t)", fontSize: 13, lineHeight: 1.5, color: "var(--c-242019-t)" }}><b>Qué hacer:</b> {d.consejo}</div>
                       {esAdmin && (
                         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                          <button style={{ ...styles.btnRestringido, minHeight: 40, justifyContent: "center", flex: 1, fontSize: 13 }} onClick={async () => { await reintentarConflictoSinConexion(cf.id); refrescar((n) => n + 1); }}>Reintentar (puede duplicar)</button>
-                          <button style={{ ...styles.btnRestringido, minHeight: 40, justifyContent: "center", flex: 1, fontSize: 13 }} onClick={async () => { await descartarConflictoSinConexion(cf.id); refrescar((n) => n + 1); }}>Descartar</button>
+                          <BotonAsync cargando="Reintentando…" style={{ ...styles.btnRestringido, minHeight: 40, justifyContent: "center", flex: 1, fontSize: 13 }} onClick={async () => { await reintentarConflictoSinConexion(cf.id); refrescar((n) => n + 1); }}>Reintentar (puede duplicar)</BotonAsync>
+                          <BotonAsync cargando="Descartando…" style={{ ...styles.btnRestringido, minHeight: 40, justifyContent: "center", flex: 1, fontSize: 13 }} onClick={async () => { await descartarConflictoSinConexion(cf.id); refrescar((n) => n + 1); }}>Descartar</BotonAsync>
                         </div>
                       )}
                     </div>

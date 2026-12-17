@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { Bug, Copy, Check, Trash2, ChevronDown } from "lucide-react";
 import { styles } from "../estilos.js";
 import { dateTimeLabel } from "../utilidades.js";
@@ -44,7 +45,7 @@ export function PanelErrores({ errores = [], onLimpiar }) {
             <button style={{ ...styles.cancelEditBtn, flex: 1 }} onClick={copiar}>{copiado ? <><Check size={15} /> Copiado</> : <><Copy size={15} /> Copiar detalle</>}</button>
             {!confirmando
               ? <button style={{ ...styles.cancelEditBtn, flex: 1 }} onClick={() => setConfirmando(true)}><Trash2 size={15} /> Borrar registro</button>
-              : <button style={{ ...styles.cancelEditBtn, flex: 1, background: "var(--danger-solid)", color: "#fff" }} onClick={async () => { await onLimpiar(); setConfirmando(false); }}>Sí, borrar todo</button>}
+              : <BotonAsync cargando="Borrando…" style={{ ...styles.cancelEditBtn, flex: 1, background: "var(--danger-solid)", color: "#fff" }} onClick={async () => { await onLimpiar(); setConfirmando(false); }}>Sí, borrar todo</BotonAsync>}
           </div>
         </>
       )}

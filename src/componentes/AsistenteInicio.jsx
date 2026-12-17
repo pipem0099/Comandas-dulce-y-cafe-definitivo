@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { Minus, Plus, Check, Camera } from "lucide-react";
 import { Hoja } from "./Hoja.jsx";
 import { uid } from "../logica.js";
@@ -114,7 +115,7 @@ export function AsistenteInicio({ config, menu, menuDeFabrica, persistConfig, pe
               <div style={{ flex: 1 }} />
               <div style={{ display: "flex", gap: 8 }}>
                 <button style={e.secundario} onClick={() => setPaso(2)}>Atrás</button>
-                <button style={{ ...e.primario, opacity: aplicando ? 0.6 : 1 }} disabled={aplicando} onClick={aplicar}>{aplicando ? "Aplicando…" : "Aplicar y terminar"}</button>
+                <BotonAsync cargando="Aplicando…" style={{ ...e.primario, opacity: aplicando ? 0.6 : 1 }} disabled={aplicando} onClick={aplicar}>{aplicando ? "Aplicando…" : "Aplicar y terminar"}</BotonAsync>
               </div>
             </>
           )}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { createPortal } from "react-dom";
 import { RefreshCw } from "lucide-react";
 import { BUILD_ID } from "../buildId.js";
@@ -39,9 +40,9 @@ export function AvisoVersion() {
           <span style={{ display: "block", fontWeight: 700, fontSize: 14.5 }}>Hay una versión nueva</span>
           <span style={{ display: "block", fontSize: 12.5, opacity: .7 }}>Mejoras listas para usar</span>
         </span>
-        <button type="button" className="aviso-version-btn" disabled={actualizando} onClick={actualizar}>
+        <BotonAsync cargando="Actualizando…" type="button" className="aviso-version-btn" disabled={actualizando} onClick={actualizar}>
           {actualizando ? "Actualizando…" : "Actualizar"}
-        </button>
+        </BotonAsync>
       </div>
     </div>, document.body);
 }

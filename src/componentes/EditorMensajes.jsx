@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { Check, RotateCcw } from "lucide-react";
 import { Segmentado } from "./Comunes.jsx";
 import { PLANTILLAS, plantillaDe, rellenar } from "../mensajes.js";
@@ -50,8 +51,8 @@ export function EditorMensajes({ config, persistConfig, x }) {
       <div style={x.label}>Así se verá</div>
       <div style={{ whiteSpace: "pre-wrap", fontSize: 13.5, lineHeight: 1.45, padding: "10px 12px", borderRadius: 12, background: "var(--c-e4eee1-b)", color: "var(--c-242019-t)" }}>{rellenar(texto, plantilla.ejemplo)}</div>
       <div style={{ display: "flex", gap: 8 }}>
-        <button style={{ ...x.btnDark, flex: 1, opacity: cambiado ? 1 : 0.5 }} disabled={!cambiado || !texto.trim()} onClick={guardar}>{guardado ? <><Check size={15} /> Guardado</> : "Guardar mensaje"}</button>
-        <button style={{ ...x.btnSmall, minHeight: 44 }} onClick={restaurar} aria-label="Volver al texto original"><RotateCcw size={14} /> Original</button>
+        <BotonAsync cargando="Guardando…" style={{ ...x.btnDark, flex: 1, opacity: cambiado ? 1 : 0.5 }} disabled={!cambiado || !texto.trim()} onClick={guardar}>{guardado ? <><Check size={15} /> Guardado</> : "Guardar mensaje"}</BotonAsync>
+        <BotonAsync cargando="Restaurando…" style={{ ...x.btnSmall, minHeight: 44 }} onClick={restaurar} aria-label="Volver al texto original"><RotateCcw size={14} /> Original</BotonAsync>
       </div>
       <div style={x.hint}>La app no envía nada sola: abre WhatsApp con el texto escrito y tú tocas «Enviar».</div>
     </>

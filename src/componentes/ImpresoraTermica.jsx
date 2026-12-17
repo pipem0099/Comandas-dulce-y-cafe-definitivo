@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { createPortal } from "react-dom";
 import { Printer, CheckCircle2, AlertTriangle } from "lucide-react";
 import { Hoja } from "./Hoja.jsx";
@@ -83,11 +84,11 @@ export function ImpresoraTermica({ onCerrar }) {
                     </div>
                     <div style={{ display: "flex", gap: 8 }}>
                       <button type="button" style={{ ...styles.cancelEditBtn, flex: 1, minHeight: 44 }} onClick={() => setPrevio(false)}>Cancelar</button>
-                      <button type="button" disabled={ocupado} style={{ ...styles.modoChoiceBtn, flex: 1, minHeight: 44, justifyContent: "center" }} onClick={() => { setPrevio(false); conectar(tipoActual); }}>Continuar</button>
+                      <BotonAsync cargando="Conectando…" type="button" disabled={ocupado} style={{ ...styles.modoChoiceBtn, flex: 1, minHeight: 44, justifyContent: "center" }} onClick={() => { setPrevio(false); conectar(tipoActual); }}>Continuar</BotonAsync>
                     </div>
                   </div>
                 ) : (
-                  <button type="button" disabled={ocupado} onClick={() => (tipoActual === "rawbt" ? conectar(tipoActual) : setPrevio(true))} style={{ ...styles.modoChoiceBtn, minHeight: 44, justifyContent: "center" }}>{ocupado ? "Buscando…" : est.configurada && est.tipo === tipoActual ? "Volver a conectar" : "Buscar impresora"}</button>
+                  <BotonAsync cargando="Conectando…" type="button" disabled={ocupado} onClick={() => (tipoActual === "rawbt" ? conectar(tipoActual) : setPrevio(true))} style={{ ...styles.modoChoiceBtn, minHeight: 44, justifyContent: "center" }}>{ocupado ? "Buscando…" : est.configurada && est.tipo === tipoActual ? "Volver a conectar" : "Buscar impresora"}</BotonAsync>
                 )}
               </div>}
           </Grupo>
@@ -101,7 +102,7 @@ export function ImpresoraTermica({ onCerrar }) {
             </FilaIos>
           </Grupo>
 
-          <button style={{ ...styles.btnRestringido, justifyContent: "center", opacity: est.configurada && !ocupado ? 1 : 0.5 }} disabled={!est.configurada || ocupado} onClick={probar}><Printer size={16} /> Probar impresión</button>
+          <BotonAsync cargando="Probando…" style={{ ...styles.btnRestringido, justifyContent: "center", opacity: est.configurada && !ocupado ? 1 : 0.5 }} disabled={!est.configurada || ocupado} onClick={probar}><Printer size={16} /> Probar impresión</BotonAsync>
 
           <Grupo titulo="Automático">
             <FilaIos etiqueta="Cocina: pedidos nuevos" info={<InfoTip titulo="Cocina: pedidos nuevos">Úsalo en el equipo de la cocina. Imprime automáticamente los pedidos nuevos en este equipo. Solo salen los que lleguen después de activarlo, y cada uno una sola vez.</InfoTip>}>

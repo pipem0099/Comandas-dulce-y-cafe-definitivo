@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { LogIn, LogOut, Clock } from "lucide-react";
 import { Hoja } from "./Hoja.jsx";
 import { Segmentado } from "./Comunes.jsx";
@@ -70,7 +71,7 @@ export function MisHoras({ usuarioActual, onCerrar }) {
                 ) : (
                   <>
                     <div style={{ fontSize: 14, fontWeight: 600, color: "var(--c-242019-t)" }}>¿Te vas ahora? Quedan {minutosLegible(duracionMin(abierto, ahora))} de hoy.</div>
-                    <button style={{ ...styles.sendBtn, opacity: trabajando ? 0.5 : 1 }} disabled={trabajando} onClick={marcarSalida}><LogOut size={16} /> Sí, marcar salida</button>
+                    <BotonAsync cargando="Marcando…" style={{ ...styles.sendBtn, opacity: trabajando ? 0.5 : 1 }} disabled={trabajando} onClick={marcarSalida}><LogOut size={16} /> Sí, marcar salida</BotonAsync>
                     <button style={styles.cancelEditBtn} onClick={() => setConfirmaSalida(false)}>Todavía no</button>
                   </>
                 )}
@@ -85,7 +86,7 @@ export function MisHoras({ usuarioActual, onCerrar }) {
                   ))}
                 </Segmentado>
                 {tipo === "reemplazo" && <div style={nota}>Úsalo si hoy cubres a un compañero.</div>}
-                <button style={{ ...styles.sendBtn, opacity: trabajando ? 0.5 : 1 }} disabled={trabajando} onClick={marcarEntrada}><LogIn size={16} /> Marcar mi entrada</button>
+                <BotonAsync cargando="Marcando…" style={{ ...styles.sendBtn, opacity: trabajando ? 0.5 : 1 }} disabled={trabajando} onClick={marcarEntrada}><LogIn size={16} /> Marcar mi entrada</BotonAsync>
               </>
             )}
             {error && <div style={{ ...nota, color: "var(--c-c1442d-t)", fontWeight: 600 }}>{error}</div>}
@@ -115,7 +116,7 @@ export function MisHoras({ usuarioActual, onCerrar }) {
                       <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.4 }}>
                         <div style={{ fontWeight: 600 }}>{fechaCorta(diaDe(r.entradaTs))}{r.tipo === "reemplazo" ? " · reemplazo" : ""}</div>
                         <div style={{ color: "var(--c-5c5648-t)", fontSize: 12.5 }}>
-                          {timeLabel(r.entradaTs)} – {e === "cerrado" ? timeLabel(r.salidaTs) : e === "abierto" ? "sigue trabajando" : "sin salida marcada"}
+                          {r.sinReloj ? `${String(r.cantidad).replace(".", ",")} turno (sin reloj)` : <>{timeLabel(r.entradaTs)} – {e === "cerrado" ? timeLabel(r.salidaTs) : e === "abierto" ? "sigue trabajando" : "sin salida marcada"}</>}
                           {r.extraMin > 0 ? ` · ${minutosLegible(r.extraMin)} extra` : ""}
                         </div>
                       </div>

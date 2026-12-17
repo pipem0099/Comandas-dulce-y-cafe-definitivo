@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { BotonAsync } from "./BotonAsync.jsx";
 import { Trash2, ChevronDown, Lock, CheckSquare } from "lucide-react";
 import { Hoja } from "./Hoja.jsx";
 import { Despliegue } from "./Comunes.jsx";
@@ -128,7 +129,7 @@ export function RegistroMensual({ registros, puedeBorrar, onBorrar, vacio = "Aú
               {error && <div role="alert" style={{ fontSize: 13, color: "var(--c-c1442d-t)" }}>{error}</div>}
               <div style={{ display: "flex", gap: 8 }}>
                 <button type="button" style={{ ...pill, flex: 1, justifyContent: "center", minHeight: 46 }} onClick={cerrar} disabled={trabajando}>Cancelar</button>
-                <button type="button" style={{ ...pill, flex: 1, justifyContent: "center", minHeight: 46, background: "var(--c-c1442d-t)", color: "#fff", border: "none" }} onClick={() => ejecutar(cerrar)} disabled={trabajando || ocupado}>{trabajando ? "Borrando…" : "Sí, borrar"}</button>
+                <BotonAsync cargando="Procesando…" type="button" style={{ ...pill, flex: 1, justifyContent: "center", minHeight: 46, background: "var(--c-c1442d-t)", color: "#fff", border: "none" }} onClick={() => ejecutar(cerrar)} disabled={trabajando || ocupado}>{trabajando ? "Borrando…" : "Sí, borrar"}</BotonAsync>
               </div>
             </>
           )}
