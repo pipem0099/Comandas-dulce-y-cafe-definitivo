@@ -35,7 +35,7 @@ const pagarPersona = async (nombre) => {
   const efectivo = [...document.body.querySelectorAll("button")].find((b) => /Efectivo/.test(b.textContent) && !/Registrar/.test(b.textContent));
   if (efectivo) await click(efectivo);
   const reg = btn("Registrar pago");
-  await click(reg); await esperar(200);
+  await click(reg); await esperar(50); await click(btn("Sí, cobrar")); await esperar(200);
 };
 await click(mas("Plato A"));
 ok(txt().includes("propina $3.333") && txt().includes("$43.333"), "persona 1: Productos $40.000 + propina $3.333 = $43.333");
@@ -43,7 +43,7 @@ await click(mas("Plato A")); // sin efecto en pantalla; reinicia no aplica
 // (Plato A tiene qty 1: el segundo + no pasa de 1)
 const efectivo = [...document.body.querySelectorAll("button")].find((b) => /Efectivo/.test(b.textContent) && !/Registrar/.test(b.textContent));
 if (efectivo) await click(efectivo);
-await click(btn("Registrar pago")); await esperar(200);
+await click(btn("Registrar pago")); await esperar(50); await click(btn("Sí, cobrar")); await esperar(200);
 const c = store.cuentas.c1;
 ok(c.pagos.length === 1 && c.pagos[0].monto === 43333 && c.pagos[0].propinaMonto === 3333, "pago 1 guardado: $43.333 con $3.333 de propina");
 ok(c.propinaModo === "equitativa" && c.propinaPagadores === 3, "el modo y el N quedaron guardados con el primer pago");

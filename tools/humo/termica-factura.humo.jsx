@@ -23,7 +23,7 @@ Object.defineProperty(navigator, "bluetooth", { configurable: true, value: { req
 await pintar(<ImpresoraTermica onCerrar={() => {}} />);
 ok(txt().includes("Sin impresora en este equipo") && !!btn("Bluetooth"), "Impresora: sin configurar, ofrece las conexiones que permite el navegador");
 ok(btn("Probar impresión").disabled === true, "Impresora: «Probar impresión» espera a que haya impresora");
-await click(btn("Bluetooth")); await esperar(50);
+await click(btn("Bluetooth")); await click(btn("Buscar impresora")); await click(btn("Continuar")); await esperar(200);
 ok(txt().includes("Impresora-Test") && txt().includes("Conectada"), "Impresora: al conectar muestra el nombre y confirma");
 await click(btn("Probar impresión")); await esperar(80);
 ok(escritos.length > 0 && txt().includes("Enviado a la impresora"), "Impresora: la prueba envía datos y lo avisa");
@@ -31,8 +31,9 @@ await click(btn("58 mm"));
 ok(impresora.config().columnas === 32, "Impresora: elegir papel de 58 mm guarda 32 columnas");
 await click(btn("Sin tildes"));
 ok(impresora.config().tabla === 0, "Impresora: «Sin tildes» cambia la tabla de caracteres");
-await click(btn("Imprimir los pedidos nuevos"));
-ok(impresora.config().autoCocina === true && impresora.config().activadoTs > 0 && txt().includes("Activado"), "Impresora: activa la impresión automática de cocina y recuerda desde cuándo");
+const sw = () => document.querySelector('[aria-label="Imprimir pedidos nuevos automáticamente"]');
+await click(sw());
+ok(impresora.config().autoCocina === true && impresora.config().activadoTs > 0 && sw().getAttribute("aria-checked") === "true", "Impresora: activa la impresión automática de cocina y recuerda desde cuándo");
 await click(btn("Quitar la impresora"));
 ok(impresora.config().tipo === "" && txt().includes("Sin impresora"), "Impresora: quitarla la borra de este equipo");
 
@@ -54,10 +55,12 @@ ok(guardado && guardado.tipoDoc === "NIT" && guardado.numero === "800197268" && 
 
 /* ── Banner de conexión ── */
 await pintar(<BannerConexion conexion={{ conectado: true, pendientes: 0, conflictos: 0, sincronizando: false }} esAdmin />);
-ok(txt() === "" || !/Sin internet/.test(txt()), "Banner: con internet y nada pendiente no se ve");
+ok(txt() === "" || !/Sin conexión/.test(txt()), "Banner: con internet y nada pendiente no se ve");
 await pintar(<BannerConexion conexion={{ conectado: false, pendientes: 2, conflictos: 0, sincronizando: false }} esAdmin />);
-ok(/Sin internet/.test(txt()) && /2 cambios se enviarán/.test(txt()), "Banner: sin internet muestra cuántos cambios se enviarán solos");
+await esperar(3600); // el aviso solo sale si el corte dura más de unos segundos
+ok(/Sin conexión · 2 por enviar/.test(txt()), "Banner: sin internet muestra cuántos cambios se enviarán solos");
 await pintar(<BannerConexion conexion={{ conectado: true, pendientes: 3, conflictos: 0, sincronizando: true }} esAdmin />);
+await esperar(50);
 ok(/Enviando 3 cambios/.test(txt()), "Banner: al volver el internet muestra que está enviando");
 await pintar(<BannerConexion conexion={{ conectado: true, pendientes: 0, conflictos: 1, sincronizando: false }} esAdmin />);
 ok(/1 cambio hecho sin internet no se pudo aplicar/.test(txt()) && !!btn("Revisar"), "Banner: un choque se avisa aparte, con botón para revisarlo");

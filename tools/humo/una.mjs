@@ -3,14 +3,15 @@ import { JSDOM } from "jsdom";
 import { build } from "esbuild";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const archivo = resolve(process.argv[2]);
 const dom = new JSDOM("<!doctype html><body></body>", { url: "http://localhost/", pretendToBeVisual: true });
 globalThis.window = dom.window; globalThis.document = dom.window.document;
 Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true });
-for (const k of ["HTMLElement", "HTMLInputElement", "Node", "Event", "KeyboardEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "localStorage", "sessionStorage"]) { if (dom.window[k] && !(k in globalThis)) globalThis[k] = dom.window[k]; }
+for (const k of ["HTMLElement", "HTMLInputElement", "Node", "Event", "KeyboardEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "localStorage", "sessionStorage"]) { if (dom.window[k] && (k === "Event" || !(k in globalThis))) globalThis[k] = dom.window[k]; }
+const hoja = document.createElement("style"); hoja.textContent = readFileSync(join(aqui, "../../src/index.css"), "utf8"); document.head.appendChild(hoja);
 window.Element.prototype.scrollTo = function () {}; window.Element.prototype.scrollIntoView = function () {};
 window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
 globalThis.matchMedia = window.matchMedia;

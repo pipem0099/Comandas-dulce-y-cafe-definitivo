@@ -9,8 +9,11 @@ const noop = () => {};
 export const parcharCuenta = async (id, patch) => { store.cuentas[id] = { ...store.cuentas[id], ...patch }; };
 export const  avisarFalloGuardado = noop, observarPendientes = noop, ultimoErrorDeEscritura = () => "";
 export const obtenerIdToken = async () => "t";
-export const updateRecord = async () => true, saveShared = async () => true, getRecord = async () => null, saveCollectionArray = async () => true, mergeCollectionArray = async () => true;
-export const subscribeShared = () => () => {}, subscribeCollection = () => () => {}, saveRecord = async () => true, deleteRecord = async () => true, subscribeCollectionSince = () => () => {}, getCollectionAll = async () => [], subscribeCollectionWhere = () => () => {};
+// Las rutas que una prueba siembre en `store` sí se leen y se escriben (el resto no hace nada)
+const carpeta = (path) => path.split("/").reduce((o, k) => (o ? (o[k] ||= {}) : o), store[path.split("/")[0]] ? store : null);
+export const updateRecord = async (p, id, v) => { const c = carpeta(p); if (c) c[id] = { ...c[id], ...v }; return true; };
+export const saveShared = async () => true, getRecord = async () => null, saveCollectionArray = async () => true, mergeCollectionArray = async () => true;
+export const subscribeShared = (k, d, cb) => { if (store[k]) cb(clon(store[k])); return () => {}; }, subscribeCollection = () => () => {}, saveRecord = async (p, id, v) => { const c = carpeta(p); if (c) c[id] = v; return true; }, deleteRecord = async () => true, subscribeCollectionSince = () => () => {}, getCollectionAll = async () => [], subscribeCollectionWhere = () => () => {};
 // Funciones del trabajo sin conexión (en las pruebas siempre hay "internet")
 export const observarConexion = (cb) => { cb({ conectado: true, pendientes: 0, conflictos: 0, sincronizando: false }); return () => {}; };
 export const estaConectado = () => true;
