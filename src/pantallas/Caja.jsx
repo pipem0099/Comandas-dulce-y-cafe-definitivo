@@ -173,7 +173,7 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
           </div>
 
           {esAdmin && (
-            <Acordeon titulo={<>Vendido hoy · <NumeroAnimado valor={vendidoHoy} formato={money} /></>} resumen={`${pagadasHoy.length} ${pagadasHoy.length === 1 ? "cuenta" : "cuentas"} · efectivo, tarjeta y transferencia`}>
+            <Acordeon titulo={<>Vendido hoy · <NumeroAnimado valor={vendidoHoy} formato={money} /></>} resumen={Object.entries(METODO_META).map(([k, m]) => `${m.label} ${money(porMetodoHoy[k] || 0)}`).join(" · ")}>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 0 6px" }}>
                 {Object.entries(METODO_META).map(([key, meta]) => {
                   const Icon = meta.icon;
@@ -224,7 +224,7 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
                   return (
                     <button key={c.id} className="anim-in elevar" aria-pressed={expandedId === c.id} style={{ ...cj.fila, ...(expandedId === c.id ? cj.filaOn : {}) }} onClick={() => setExpandedId(c.id)}>
                       <div style={cj.filaTop}><span style={cj.filaNombre}>{mesaNombre(mesas, c.mesa)}</span><span style={{ ...cj.chip, background: visual.bg, color: visual.color }}>{visual.tag}</span></div>
-                      <div style={cj.filaSub}>{ords.length} {ords.length === 1 ? "ronda" : "rondas"} · desde {timeLabel(c.ts)}</div>
+                      <div style={cj.filaSub}>{ords.length} {ords.length === 1 ? "ronda" : "rondas"} · desde {timeLabel(c.ts)}{(() => { const min = Math.floor((Date.now() - c.ts) / 60000); return min >= 120 ? <b style={{ color: "var(--c-b98a2e-t)" }}> · {Math.floor(min / 60)} h abierta</b> : null; })()}</div>
                       <div style={cj.filaBase}><span style={cj.filaSub}>{pagosTotal(c) > 0 ? "Falta por cobrar" : "Por cobrar"}</span><span style={cj.filaMonto}>{money(falta)}</span></div>
                     </button>
                   );
@@ -283,7 +283,7 @@ const cj = {
   buscador: { display: "flex", alignItems: "center", gap: 8, padding: "0 12px", borderRadius: 12, border: "1px solid var(--c-e4dfce-o)", background: "var(--c-fffdf8-b)" },
   buscadorInput: { flex: 1, minWidth: 0, padding: "12px 0", border: "none", outline: "none", background: "transparent", color: "var(--c-242019-t)", fontSize: 14, fontFamily: "var(--font-body)" },
   buscadorX: { width: 24, height: 24, borderRadius: 12, border: "none", background: "var(--c-f1ecdd-b)", color: "var(--c-5c5648-t)", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
-  resumen: { display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr", background: "var(--c-fffdf8-b)", border: "1px solid var(--c-e4dfce-o)", borderRadius: 16, overflow: "hidden", marginBottom: 12 },
+  resumen: { display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr", background: "var(--c-fffdf8-b)", border: "1px solid var(--c-e4dfce-o)", borderRadius: 16, boxShadow: "var(--sh-1)", overflow: "hidden", marginBottom: 12 },
   resCelda: { display: "flex", flexDirection: "column", gap: 4, padding: "12px 14px", borderRight: "1px solid var(--c-ede7d8-o)" },
   resEt: { fontSize: 11.5, color: "var(--c-8a8272-t)" },
   resGrande: { fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 700, color: "var(--accent-t)" },
@@ -294,9 +294,9 @@ const cj = {
   filaNombre: { fontSize: 16, fontWeight: 700, color: "var(--c-242019-t)" },
   filaSub: { fontSize: 12, color: "var(--c-8a8272-t)" },
   filaBase: { display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid var(--c-ede7d8-o)", paddingTop: 8 },
-  filaMonto: { fontSize: 17, fontWeight: 800, color: "var(--c-242019-t)" },
+  filaMonto: { fontSize: 22, fontWeight: 800, color: "var(--c-242019-t)", fontVariantNumeric: "tabular-nums", letterSpacing: -0.3 },
   chip: { fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999 },
-  filaLiberar: { display: "flex", flexDirection: "column", alignItems: "stretch", gap: 10, padding: "14px 14px 14px 16px", borderRadius: 14, background: "var(--c-fffdf8-b)", border: "1px solid var(--c-e4dfce-o)", boxShadow: "inset 3px 0 0 var(--warn-solid)" },
+  filaLiberar: { display: "flex", flexDirection: "column", alignItems: "stretch", gap: 10, padding: "14px 14px 14px 16px", borderRadius: 16, boxShadow: "var(--sh-1)", background: "var(--c-fffdf8-b)", border: "1px solid var(--c-e4dfce-o)", boxShadow: "inset 3px 0 0 var(--warn-solid)" },
   btnLiberar: { minHeight: 46, width: "100%", padding: "0 14px", borderRadius: 12, border: "1px solid var(--c-e4dfce-o)", background: "var(--btn2-bg)", color: "var(--btn2-fg)", fontWeight: 700, fontSize: 14.5, cursor: "pointer" },
   elige: { display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: "40px 20px", borderRadius: 16, background: "var(--c-fffdf8-b)", border: "1px solid var(--c-e4dfce-o)", color: "var(--c-242019-t)" },
   eligeIcono: { width: 46, height: 46, borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--c-ede7d8-b)", color: "var(--c-8a8272-t)" },

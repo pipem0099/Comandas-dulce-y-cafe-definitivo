@@ -16,6 +16,7 @@ import { RondasCuenta } from "./cuenta/RondasCuenta.jsx";
 import { PagosRegistrados } from "./cuenta/PagosRegistrados.jsx";
 import { HojaSaldoPendiente } from "./cuenta/HojaSaldoPendiente.jsx";
 import { HojaConfirmarCobro } from "./cuenta/HojaConfirmarCobro.jsx";
+import { BilletesRapidos } from "./cuenta/BilletesRapidos.jsx";
 import { CancelarCuentaCaja } from "./cuenta/CancelarCuentaCaja.jsx";
 import { DatosFactura } from "../componentes/DatosFactura.jsx";
 import { etiquetaDocumento } from "../facturacion/datosFiscales.js";
@@ -114,6 +115,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
     const vueltos = Math.round(recibido - monto);
     return (
       <div style={styles.vueltosBox}>
+        <BilletesRapidos monto={monto} recibido={efectivoRecibido} onRecibido={setEfectivoRecibido} />
         <CampoMonto placeholder={`¿Con cuánto paga? (a cobrar ${money(monto)})`} value={efectivoRecibido} onChange={setEfectivoRecibido} onEnter={confirmarConEnter} />
         {efectivoRecibido !== "" && (
           <div style={{ ...styles.diferenciaBox, background: vueltos >= 0 ? "var(--c-e4eee1-b)" : "var(--c-fbe2dc-b)" }}>
@@ -448,7 +450,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
         </div>
         <MetodoPills selected={metodoSel} onSelect={seleccionarMetodo} />
         {renderVueltos(montoSel)}
-        <button style={{ ...styles.sendBtn, opacity: metodoSel && montoSel > 0 ? 1 : 0.4 }} disabled={!metodoSel || montoSel <= 0 || cobrando} onClick={anotar}>
+        <button data-confirmar="1" data-atajo="confirmar" style={{ ...styles.sendBtn, opacity: metodoSel && montoSel > 0 ? 1 : 0.4 }} disabled={!metodoSel || montoSel <= 0 || cobrando} onClick={anotar}>
           <Check size={15} /> {esFinal ? `${textoFinal} — ${money(objetivo)}` : `Anotar ${money(montoSel)} y elegir otro método`}
         </button>
         {!esFinal && montoSel > 0 && <div style={styles.closeConfirmText}>Después de este abono faltarán {money(falta - montoSel)}.</div>}

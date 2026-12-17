@@ -18,6 +18,8 @@ import { PlanoSalon } from "../pantallas/Mesas.jsx";
 import { NOMBRES_EXTERNOS, faltaEntregar, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
 
 import { Hoja } from "../componentes/Hoja.jsx";
+import { HojaTrasladar } from "./mesero/HojaTrasladar.jsx";
+import { HojaComanda } from "./mesero/HojaComanda.jsx";
 import { ParaServirAhora } from "./mesero/ParaServirAhora.jsx";
 import { GrillaMesas } from "./mesero/GrillaMesas.jsx";
 import { ExternosLista } from "./mesero/ExternosLista.jsx";
@@ -182,24 +184,27 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   const [confirmCancelId, setConfirmCancelId] = useState(null);
   const [motivoCancel, setMotivoCancel] = useState(""); // por qué se cancela una ronda (queda en la bitácora)
   const [justSent, setJustSent] = useState(false);
+  const [verComanda, setVerComanda] = useState(false);   // hoja con la comanda en limpio antes de enviar
   const [activeCat, setActiveCat] = useState(null);
   // Lo más pedido en las últimas 2 semanas (pestaña "★ Más pedidos") y las notas que más se repiten (atajos al anotar un producto)
   const { masPedidos, notasComunes } = useMemo(() => {
     const desde = Date.now() - 14 * 86400000;
-    const porProd = {}, porNota = {};
+    const porProd = {}, porNota = {}; // porNota: { idProducto: { nota: veces } }
     orders.forEach((o) => {
       if (o.estado === "cancelado" || !o.ts || o.ts < desde) return;
       o.items.forEach((it) => {
         const id = it.baseId || it.id;
         porProd[id] = (porProd[id] || 0) + (it.qty || 0);
         const n = (it.nota || "").trim();
-        if (n && n.length <= 30) porNota[n] = (porNota[n] || 0) + 1;
+        if (n && n.length <= 30) { const m = (porNota[id] = porNota[id] || {}); m[n] = (m[n] || 0) + 1; }
       });
     });
     const ids = Object.keys(porProd).sort((a, b) => porProd[b] - porProd[a]);
     const top = ids.map((id) => menu.find((m) => m.id === id)).filter((m) => m && !m.agotado).slice(0, 8);
-    const notas = Object.keys(porNota).sort((a, b) => porNota[b] - porNota[a]).slice(0, 6);
-    return { masPedidos: top, notasComunes: notas };
+    // Atajos de nota POR PRODUCTO: solo las que ya se repitieron al menos 2 veces en ese producto (una sola vez no basta)
+    const notasPorProd = {};
+    Object.keys(porNota).forEach((id) => { notasPorProd[id] = Object.keys(porNota[id]).filter((n) => porNota[id][n] >= 2).sort((a, b) => porNota[id][b] - porNota[id][a]).slice(0, 5); });
+    return { masPedidos: top, notasComunes: notasPorProd };
   }, [orders, menu]);
   const [search, setSearch] = useState("");
   const [notingItemId, setNotingItemId] = useState(null);
@@ -580,10 +585,23 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
     const idsMesas = cuenta ? [cuenta.mesa, ...(cuenta.mesasExtra || [])] : [selectedMesa, ...mesasJuntas];
     const tituloMesas = idsMesas.map((id) => mesaNombre(mesas, id)).join(" + ");
     enviarAtajoRef.current = () => { if (totalItems > 0 && !enviando) enviarPedido(selectedMesa); }; // Ctrl+Enter
+    const lineasDraft = Object.entries(draft).map(([key, e]) => {
+      const m = menu.find((x) => x.id === (e.baseId || key));
+      if (!m) return null;
+      return { key, nombre: m.name, mods: e.mods && e.mods.length ? modsTexto(e.mods) : "", nota: (e.nota || "").trim(), qty: e.qty, precio: precioUnitario(m, e.mods || []) };
+    }).filter(Boolean);
+    const totalDraft = lineasDraft.reduce((a, l) => a + l.precio * l.qty, 0);
 
     return (
       <div style={styles.screen}>
-        {avisoListo && <div style={styles.avisoListoBanner}><Volume2 size={14} /> {avisoListo.texto}</div>}
+        {avisoListo && (
+          <button type="button" className="isla-aviso" aria-label={`${avisoListo.texto}. Ir a la lista del mesero`} onClick={() => {
+            if (totalItems > 0 && !window.confirm("Tienes productos sin enviar en esta mesa. ¿Salir y descartarlos?")) return;
+            setAvisoListo(null); exitMesa();
+          }}>
+            <Volume2 size={16} /> <span className="isla-aviso-txt">{avisoListo.texto}</span><span className="isla-aviso-ir">Ver ›</span>
+          </button>
+        )}
         {verDestino && (
           <DestinoPedido
             valor={destinoNorm} estaciones={estaciones} pisos={pisos}
@@ -665,29 +683,21 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
             </button>
           </div>
         )}
-        {mesaAction === "trasladar" && (
-          <div style={styles.mesaActionPanel}>
-            <div style={styles.closeConfirmText}>Elige la mesa libre destino:</div>
-            {variosPisos && (() => {
-              const actual = pisoTraslado || pisoDeMesaId(mesas, selectedMesa, config) || pisoVista;
-              return (
-                <div className="ms-pisos-destino" role="tablist" aria-label="Piso de la mesa destino">
-                  {pisos.map((p) => (
-                    <button key={p.id} role="tab" aria-selected={actual === p.id} onClick={() => setPisoTraslado(p.id)}
-                      style={{ minHeight: 40, padding: "0 14px", borderRadius: 999, border: "1px solid var(--c-e4dfce-o)", fontSize: 14, fontWeight: 600, cursor: "pointer", background: actual === p.id ? "var(--chip-on-bg)" : "var(--btn2-bg)", color: actual === p.id ? "var(--chip-on-fg)" : "var(--btn2-fg)", borderColor: actual === p.id ? "transparent" : "var(--btn2-line)" }}>{p.nombre}</button>
-                  ))}
-                </div>
-              );
-            })()}
-            <div style={styles.mesaPickerRow}>
-              {mesasLibres(selectedMesa, variosPisos ? (pisoTraslado || pisoDeMesaId(mesas, selectedMesa, config) || pisoVista) : null).length === 0 && <span style={styles.cajaEmptyText}>No hay mesas libres{variosPisos ? " en ese piso" : ""}.</span>}
-              {mesasLibres(selectedMesa, variosPisos ? (pisoTraslado || pisoDeMesaId(mesas, selectedMesa, config) || pisoVista) : null).map((m) => (
-                <button key={m.id} style={styles.mesaPickerBtn} onClick={() => trasladarA(cuenta, m.id)}>{m.nombre}</button>
-              ))}
-            </div>
-            <button style={styles.cancelEditBtn} onClick={() => setMesaAction("menu")}>Volver</button>
-          </div>
-        )}
+        {mesaAction === "trasladar" && cuenta && (() => {
+          const pisoSel = variosPisos ? (pisoTraslado || pisoDeMesaId(mesas, selectedMesa, config) || pisoVista) : null;
+          const libres = mesasLibres(selectedMesa, pisoSel);
+          const deLaLista = (variosPisos ? mesas.filter((m) => pisoIdDeMesa(m, config) === pisoSel) : mesas).filter((m) => !mesaMatch(m.id, selectedMesa));
+          const prods = pending.reduce((a, o) => a + o.items.reduce((x, it) => x + (it.qty || 0), 0), 0);
+          const sub = pending.reduce((a, o) => a + o.items.reduce((x, it) => x + (it.qty || 0) * (it.price || 0), 0), 0);
+          return (
+            <HojaTrasladar
+              origen={{ nombre: tituloMesas, productos: prods, total: sub, mesero: cuenta.mesero }}
+              pisos={variosPisos ? pisos : []} pisoActual={pisoSel} onPiso={setPisoTraslado}
+              libres={libres.map((m) => ({ id: m.id, nombre: m.nombre }))} ocupadas={Math.max(0, deLaLista.length - libres.length)}
+              onConfirmar={(id) => trasladarA(cuenta, id)} onCerrar={() => setMesaAction(null)}
+            />
+          );
+        })()}
         {mesaAction === "unir" && (
           <div style={styles.mesaActionPanel}>
             <div style={styles.closeConfirmText}>Juntar mesas libres (quedan en una sola cuenta):</div>
@@ -842,8 +852,15 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
         {editingOrderId && (
           <div style={styles.editingBanner}><AlertTriangle size={14} /> Modificando pedido ya enviado — los cambios se reflejan en cocina.</div>
         )}
+        {verComanda && totalItems > 0 && (
+          <HojaComanda
+            titulo={tituloMesas} lineas={lineasDraft} total={totalDraft} nota={note} onNota={setNote} editando={!!editingOrderId} enviando={enviando}
+            destino={necesitaDestino && !editingOrderId && destinoListo ? resumenDestino(destinoNorm, estaciones, pisos, nombrePiso(config, pisoDeMesaId(mesas, selectedMesa, config) || pisoVista)) : ""}
+            onEnviar={() => enviarPedido(selectedMesa)} onCerrar={() => setVerComanda(false)}
+          />
+        )}
         {justSent && (
-          <div style={styles.sentBanner}><Check size={14} /> Pedido enviado a cocina</div>
+          <div className="enviado-pop" style={styles.sentBanner}><Check size={14} /> Pedido enviado a cocina</div>
         )}
 
         <div style={{ ...styles.catPillsWrap, position: "sticky", top: 0, zIndex: 6, background: "var(--c-f7f4ec-b)", boxShadow: "0 1px 0 var(--c-e4dfce-o)" }}>
@@ -906,23 +923,23 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                 ) : (
                   <div style={styles.stepper}>
                     <button aria-label={`Quitar uno de ${item.name}`} style={styles.stepBtn} disabled={agotado} onClick={() => addQty(item.id, -1)}><Minus size={14} /></button>
-                    <span style={styles.stepVal}>{d?.qty || 0}</span>
+                    <span key={d?.qty || 0} className="num-bump" style={styles.stepVal}>{d?.qty || 0}</span>
                     <button aria-label={`Agregar uno de ${item.name}`} style={{ ...styles.stepBtn, ...styles.stepBtnPlus }} disabled={agotado} onClick={() => addQty(item.id, 1)}><Plus size={14} /></button>
                   </div>
                 )}
                 {!conOpc && d && d.qty > 0 && (
-                  <div style={{ flexBasis: "100%", display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 2 }}>
+                  <div style={{ flexBasis: "100%", display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 2 }}>
                     {notingItemId === item.id ? (
                       <>
                         <input
-                          autoFocus style={{ ...styles.itemNoteInput, flex: 1, minWidth: 0 }} placeholder="Nota para este producto…" enterKeyHint="done"
+                          autoFocus style={{ ...styles.itemNoteInput, flex: "1 1 160px", minWidth: 0, width: "auto", marginTop: 0, padding: "10px 12px", fontSize: 16, borderRadius: 10 }} placeholder="Nota para este producto…" enterKeyHint="done"
                           value={d.nota} onChange={(e) => setItemNota(item.id, e.target.value)}
                           onKeyDown={(e) => { if (e.key === "Enter") setNotingItemId(null); }}
                         />
                         <button style={styles.notaListoBtn} onMouseDown={(e) => e.preventDefault()} onClick={() => setNotingItemId(null)}><Check size={16} /> Listo</button>
-                        {notasComunes.length > 0 && (
+                        {(notasComunes[item.id] || []).length > 0 && (
                           <div style={{ flexBasis: "100%", display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "flex-end", marginTop: 6 }}>
-                            {notasComunes.map((n) => (
+                            {(notasComunes[item.id] || []).map((n) => (
                               <button key={n} type="button" className="toque44" onMouseDown={(e) => e.preventDefault()} onClick={() => setItemNota(item.id, n)} style={{ ...styles.notaBtn, ...(d.nota === n ? styles.notaBtnOn : {}) }}>{n}</button>
                             ))}
                           </div>
@@ -949,7 +966,14 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
         </div>
         </div>
 
-        <div className="ancho vidrio" style={styles.orderBar}>
+        <div className="ancho vidrio cap-barra" style={styles.orderBar}>
+          {totalItems > 0 && (
+            <button type="button" className="cap-resumen" onClick={() => setVerComanda(true)} aria-label="Ver la comanda antes de enviar">
+              <span className="cap-cuenta" key={totalItems}>{totalItems}</span>
+              <span className="cap-txt">{totalItems === 1 ? "producto" : "productos"} · <b>{money(totalDraft)}</b></span>
+              <span className="cap-ver">Ver comanda ›</span>
+            </button>
+          )}
           {(notaAbierta || note) && (
             <input autoFocus={!note} placeholder="Nota general para cocina (opcional)" value={note} onChange={(e) => setNote(e.target.value)} style={styles.noteInput} />
           )}
@@ -1005,8 +1029,8 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   return (
     <div style={styles.screen}>
       {avisoListo && (
-        <button style={{ ...styles.avisoListoBanner, width: "100%", border: "none", textAlign: "left", cursor: avisoListo.mesa ? "pointer" : "default" }} onClick={() => avisoListo.mesa && enterMesa(avisoListo.mesa)}>
-          <Volume2 size={16} /> <span style={{ flex: 1 }}>{avisoListo.texto}</span>{avisoListo.mesa && <span style={{ fontSize: 11, opacity: 0.9 }}>ir a la mesa ›</span>}
+        <button type="button" className="isla-aviso" onClick={() => (avisoListo.mesa ? enterMesa(avisoListo.mesa) : setAvisoListo(null))}>
+          <Volume2 size={16} /> <span className="isla-aviso-txt">{avisoListo.texto}</span>{avisoListo.mesa && <span className="isla-aviso-ir">Ir a la mesa ›</span>}
         </button>
       )}
       <AvisoActivarNotificaciones />

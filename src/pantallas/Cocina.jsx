@@ -125,6 +125,9 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
   const pendientes = active.filter((o) => o.estado === "pendiente");
   const preparando = active.filter((o) => o.estado !== "pendiente");
   const [vista, setVista] = useState("pendientes"); // pendientes | preparando | listas
+  // Opcional (por equipo, apagado de fábrica): al empezar una preparación, saltar a la pestaña «Preparando»
+  const [irAPreparando, setIrAPreparando] = useState(() => { try { return localStorage.getItem("comandas_kds_ir_preparando") === "1"; } catch (e) { return false; } });
+  const alternarIrAPreparando = () => setIrAPreparando((v) => { const n = !v; try { localStorage.setItem("comandas_kds_ir_preparando", n ? "1" : "0"); } catch (e) {} return n; });
   const lista = vista === "pendientes" ? pendientes : vista === "preparando" ? preparando : [];
 
   // Pantalla completa de cocina: oculta la navegación para que la pantalla se quede en la cocina.
@@ -196,7 +199,7 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
   const advance = async (id) => {
     const o = orders.find((x) => x.id === id);
     if (!o) return;
-    if (o.estado === "pendiente") { await saveOrder({ ...o, estado: "preparando" }); return; }
+    if (o.estado === "pendiente") { await saveOrder({ ...o, estado: "preparando" }); if (irAPreparando) setVista("preparando"); return; }
     // "Marcar todo listo": lo que falte por salir (de ESTA estación) se marca listo de una vez
     const items = o.items.map((it) => ({ ...it, listos: enEstacion(it) ? it.qty : itemListos(o, it), servidos: itemServidos(o, it) }));
     await saveOrder(conProgreso(o, items));
@@ -244,6 +247,7 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
         </div>
         <div style={ck.herr}>
           <button style={ck.btnIcono} onClick={() => setVerSonido(true)} aria-label="Sonido de pedidos nuevos" title="Sonido de pedidos nuevos">{sonido.silencio ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
+          <button style={{ ...ck.btnIcono, ...(irAPreparando ? { background: "var(--chip-on-bg)", color: "var(--chip-on-fg)", borderColor: "transparent" } : null) }} onClick={alternarIrAPreparando} aria-pressed={irAPreparando} aria-label="Al empezar un pedido, ir a Preparando" title={irAPreparando ? "Al empezar un pedido te lleva a «Preparando» (activado)" : "Al empezar un pedido te lleva a «Preparando» (desactivado)"}><Flame size={16} />{irAPreparando && <span style={{ fontSize: 11, fontWeight: 800 }}>→</span>}</button>
           <button style={ck.btnIcono} onClick={ciclarEscala} title="Tamaño de letra"><span style={{ fontSize: 10, fontWeight: 700 }}>A</span><span style={{ fontSize: 15, fontWeight: 700 }}>A</span></button>
           <button style={ck.btnIcono} onClick={kiosko ? salirKiosko : entrarKiosko} title={kiosko ? "Salir de pantalla completa" : "Pantalla completa"} aria-label="Pantalla completa">
             {kiosko ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -420,7 +424,7 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
                 ) : null;
               })()}
               <div style={styles.ticketDivider} />
-              <div style={{ display: "flex", gap: 6 }}>
+              <div style={{ display: "flex", gap: 14 }}>
                 {o.estado === "preparando" && est === "todas" && (
                   <button style={styles.ticketBackBtn} onClick={() => retroceder(o.id)} title="Volver a pendiente">◀</button>
                 )}
