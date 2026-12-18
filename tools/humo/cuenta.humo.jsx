@@ -34,6 +34,8 @@ const pagarPersona = async (nombre) => {
   await click(mas(nombre));
   const efectivo = [...document.body.querySelectorAll("button")].find((b) => /Efectivo/.test(b.textContent) && !/Registrar/.test(b.textContent));
   if (efectivo) await click(efectivo);
+ok(document.activeElement && document.activeElement.tagName === "INPUT" && /cuánto paga/.test(document.activeElement.placeholder), "Efectivo: el campo «¿Con cuánto paga?» queda listo para escribir");
+ok(!document.querySelector('[aria-label="Editar los valores de los atajos"]'), "Efectivo: no aparece el lápiz de editar billetes");
   const reg = btn("Registrar pago");
   await click(reg); await esperar(50); await click(btn("Sí, cobrar")); await esperar(200);
 };
