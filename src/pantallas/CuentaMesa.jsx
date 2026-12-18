@@ -1,6 +1,7 @@
+import { HojaMoverProductos } from "../componentes/HojaMoverProductos.jsx";
 import React, { useState, useEffect, useRef } from "react";
 import { BotonAsync } from "../componentes/BotonAsync.jsx";
-import {
+import { ArrowRightLeft,
   Plus, Minus, Check, Receipt, Ban, AlertTriangle, Lock, Wallet,
   Users, Gift, Phone, MapPin, Shuffle, HandCoins, ChevronDown, Clock,
 } from "lucide-react";
@@ -50,7 +51,7 @@ const panelDoble = {
   pie: { overflowY: "auto", maxHeight: ALTO_COLUMNA, padding: "16px 16px 16px", display: "flex", flexDirection: "column", gap: 8, borderLeft: "1px solid var(--c-e4dfce-o)", borderTop: "none", boxShadow: "none", background: "var(--c-fffdf8-b)", overscrollBehavior: "contain" },
 };
 
-export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turnoAbierto, cajaId = null, pisoNombre = null, usuarioActual, mesas, ajustarInventario, expanded, onToggle, modoPanel, doble = false }) {
+export function MesaCuentaCard({ cuentas = [], menu = [], cuenta, orders, saveCuenta, saveOrdersMap, turnoAbierto, cajaId = null, pisoNombre = null, usuarioActual, mesas, ajustarInventario, expanded, onToggle, modoPanel, doble = false }) {
   const subtotal = cuentaSubtotal(orders, cuenta.id);
   const total = cuentaGranTotal(orders, cuenta);
   const items = cuentaItemCount(orders, cuenta.id);
@@ -67,6 +68,7 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
   const [montoMixto, setMontoMixto] = useState("");           // monto de este pago en "Pago mixto"
   const [numPartes, setNumPartes] = useState(2);
   const [editandoPropina, setEditandoPropina] = useState(false); // con propina ya puesta, el botón "Cambiar propina" muestra los porcentajes
+  const [moviendo, setMoviendo] = useState(false);
   const [verAjustes, setVerAjustes] = useState(false); // propina y descuento son opcionales: van ocultos hasta que se necesiten
   // Pago combinado: una misma parte/persona se paga con varios métodos (ej. $5.000 efectivo + $8.000 transferencia).
   // Los abonos se anotan aquí y solo se guardan todos juntos cuando suman lo que esa parte debe.
@@ -620,6 +622,11 @@ export function MesaCuentaCard({ cuenta, orders, saveCuenta, saveOrdersMap, turn
             <button style={styles.cuentaClienteBtn} onClick={() => setVerFactura(true)}><Receipt size={14} /> {cuenta.datosFiscales ? `Factura: ${etiquetaDocumento(cuenta.datosFiscales) || "datos"}` : "Datos para factura"}</button>
           </div>
           {verFactura && <DatosFactura valor={cuenta.datosFiscales} onGuardar={(d) => patchCuenta({ datosFiscales: d })} onQuitar={() => patchCuenta({ datosFiscales: null })} onCerrar={() => setVerFactura(false)} />}
+
+          {cuenta.estado === "abierta" && items > 0 && mesas.some((m) => String(m.id) === String(cuenta.mesa)) && (
+            <button style={styles.cuentaClienteBtn} onClick={() => setMoviendo(true)}><ArrowRightLeft size={14} /> Mover productos a otra mesa</button>
+          )}
+          {moviendo && <HojaMoverProductos cuenta={cuenta} orders={orders} cuentas={cuentas} mesas={mesas} menu={menu} usuarioActual={usuarioActual} saveOrdersMap={saveOrdersMap} onCerrar={() => setMoviendo(false)} />}
 
           {total === 0 && pagos.length === 0 && (
             <div style={styles.cerrarVaciaBox}>

@@ -1,3 +1,4 @@
+import { HojaMoverProductos } from "../componentes/HojaMoverProductos.jsx";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { Printer, Plus, Minus, Send, Check, Pencil, Ban, AlertTriangle, Users, ArrowRightLeft, Volume2, VolumeX, MessageSquarePlus, PencilLine, Bike, Phone, MapPin, Search, X, Trash2, Repeat, MoreHorizontal, RotateCcw, Utensils, Link2, CheckCircle2 } from "lucide-react";
@@ -16,10 +17,10 @@ import { Transicion, HojaAcciones } from "../movimiento.jsx";
 import { STATE_META } from "../constantes.js";
 import { styles } from "../estilos.js";
 import { PlanoSalon } from "../pantallas/Mesas.jsx";
-import { NOMBRES_EXTERNOS, faltaEntregar, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
+import { cuentaItemCount, itemsAgregados, NOMBRES_EXTERNOS, faltaEntregar, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
 
 import { Hoja } from "../componentes/Hoja.jsx";
-import { HojaTrasladar } from "./mesero/HojaTrasladar.jsx";
+import { HojaGestionMesa } from "./mesero/HojaGestionMesa.jsx";
 import { HojaComanda } from "./mesero/HojaComanda.jsx";
 import { ParaServirAhora } from "./mesero/ParaServirAhora.jsx";
 import { GrillaMesas } from "./mesero/GrillaMesas.jsx";
@@ -241,8 +242,11 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   const totalItems = Object.values(draft).reduce((a, b) => a + b.qty, 0);
 
   const resetDraft = () => { setDestinoEstado((d) => (d.porLinea && Object.keys(d.porLinea).length ? { ...d, porLinea: {} } : d)); setNotaAbierta(false); setMesasJuntas([]); setDraft({}); setNote(""); setEditingOrderId(null); setNotingItemId(null); };
-  const enterMesa = (n) => { resetDraft(); setActiveCat(null); setSearch(""); setConfirmCancelId(null); setMesaAction(null); setSelectedMesa(n); };
-  const exitMesa = () => { resetDraft(); setActiveCat(null); setSearch(""); setMesaAction(null); setSelectedMesa(null); };
+  const [avisoOcupada, setAvisoOcupada] = useState(false);
+  const mesaConfirmadaRef = useRef(null); // mesa a la que se llegó a propósito (trasladar/unir): no vuelve a preguntar «¿ocupada?»
+  const [moviendo, setMoviendo] = useState(false);
+  const enterMesa = (n) => { mesaConfirmadaRef.current = null; resetDraft(); setActiveCat(null); setSearch(""); setConfirmCancelId(null); setMesaAction(null); setSelectedMesa(n); };
+  const exitMesa = () => { mesaConfirmadaRef.current = null; resetDraft(); setActiveCat(null); setSearch(""); setMesaAction(null); setSelectedMesa(null); };
   // Tocar "Mesero" en el menú (estando ya en Mesero) vuelve a la lista de mesas
   const salirMesaRef = useRef(exitMesa);
   salirMesaRef.current = exitMesa;
@@ -457,8 +461,11 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
     return () => window.removeEventListener("keydown", alTeclear);
   }, []);
   const [enviando, setEnviando] = useState(false);
-  const enviarPedido = async (mesaNum) => {
+  const enviarPedido = async (mesaNum, confirmado = false) => {
     if (totalItems === 0) return;
+    // Mesa que ya tiene consumo: se muestra lo que hay antes de sumarle (evita cobrarle a otro cliente)
+    const ocupada = cuentaAbiertaDe(mesaNum);
+    if (!confirmado && !editingOrderId && mesaConfirmadaRef.current !== mesaNum && ocupada && !String(mesaNum).startsWith("ext-") && cuentaItemCount(orders, ocupada.id) > 0) { setAvisoOcupada(true); return; }
     // varias estaciones o pisos: el mesero decide a dónde va (la primera vez, o si lo recordado ya no existe)
     if (!editingOrderId && !destinoListo) { setVerDestino(true); return; }
     if (enviandoRef.current) return; // ya se está enviando — ignora el segundo toque para no duplicar el pedido
@@ -530,7 +537,6 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   const juntarMesaLibre = async (cuenta, mesaId) => {
     if (cuenta) await parcharCuenta(cuenta.id, (c) => ({ ...c, mesasExtra: [...(c.mesasExtra || []), mesaId] }));
     else setMesasJuntas((p) => [...p, mesaId]);
-    setMesaAction(null);
   };
   const separarMesa = async (cuenta, mesaId) => {
     if (cuenta) await parcharCuenta(cuenta.id, (c) => ({ ...c, mesasExtra: (c.mesasExtra || []).filter((m) => !mesaMatch(m, mesaId)) }));
@@ -555,8 +561,6 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
     if (Object.keys(patch).length > 0) await saveOrdersMap(patch);
     await parcharCuenta(cuenta.id, { mesa: nuevaMesa });
     if (cambiaPiso) elegirPisoVista(pisoNuevo);
-    setMesaAction(null);
-    setPisoTraslado(null);
     setSelectedMesa(nuevaMesa);
   };
 
@@ -574,7 +578,6 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
     const mesasQueSeSuman = [cuentaOrigen.mesa, ...(cuentaOrigen.mesasExtra || [])].filter((m) => !cuentaCubre(cuentaDestino, m));
     if (mesasQueSeSuman.length) await parcharCuenta(cuentaDestino.id, (c) => ({ ...c, mesasExtra: [...(c.mesasExtra || []), ...mesasQueSeSuman] }));
     await parcharCuenta(cuentaOrigen.id, { mesasExtra: [], estado: "fusionada", fusionadaEnId: cuentaDestino.id });
-    setMesaAction(null);
     setSelectedMesa(cuentaDestino.mesa);
   };
 
@@ -647,20 +650,13 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
             </Hoja>
           );
         })()}
-        <div className="ancho" style={styles.subHeader}>
-          <div className="ms-espacio34" />
-          <div style={styles.mesaTitleWrap}>
-            <span style={styles.mesaEyebrow}>{TIPO_META[(cuenta && cuenta.tipo) || "mesa"].corto}</span>
+        <div className="ancho mesa-cab">
+          <div className="mesa-cab-tit">
+            {cuenta && cuenta.tipo && cuenta.tipo !== "mesa" && <span style={styles.mesaEyebrow}>{TIPO_META[cuenta.tipo].corto}</span>}
             <span style={styles.mesaTitle}>{cuenta && esExterna(cuenta) && cuenta.cliente && cuenta.cliente.nombre ? cuenta.cliente.nombre : tituloMesas}</span>
             {cuenta && <span style={styles.cuentaOpenSub}>Cuenta abierta · {timeLabel(cuenta.ts)}</span>}
           </div>
-          {esMesaNormal ? (
-            <button style={styles.mesaActionBtn} onClick={() => setMesaAction(mesaAction ? null : "menu")} title="Trasladar o unir esta mesa">
-              <ArrowRightLeft size={15} />
-            </button>
-          ) : (
-            <div className="ms-espacio34" />
-          )}
+          {esMesaNormal && <button type="button" className="mesa-cab-gestionar" onClick={() => setMesaAction("menu")}>Gestionar</button>}
         </div>
 
         {cuenta && esExterna(cuenta) && (
@@ -672,55 +668,63 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
           </div>
         )}
 
-        {mesaAction === "menu" && (
-          <div style={styles.mesaActionPanel}>
-            {cuenta && (
-              <button style={styles.modoChoiceBtn} onClick={() => setMesaAction("trasladar")}>
-                <ArrowRightLeft size={15} /> Trasladar esta mesa a otra
-              </button>
+        {moviendo && cuenta && <HojaMoverProductos cuenta={cuenta} orders={orders} cuentas={cuentas} mesas={mesas} menu={menu} usuarioActual={usuarioActual} saveOrdersMap={saveOrdersMap} onCerrar={() => setMoviendo(false)} />}
+        {avisoOcupada && cuenta && (
+          <Hoja onCerrar={() => setAvisoOcupada(false)} ancho={440} gap={10} label="Mesa ocupada">
+            {({ cerrar }) => (
+              <>
+                <div className="ms-hoja-titulo grande">{mesaNombre(mesas, selectedMesa)} ya está ocupada</div>
+                <div className="ms-hoja-sub detalle">{itemsAgregados(orders, cuenta.id).map((x) => `${x.qty} ${x.name}`).join(", ")}<br />{money(cuentaSubtotal(orders, cuenta.id))} · hace {Math.max(0, Math.round((Date.now() - cuenta.ts) / 60000))} min{cuenta.mesero ? ` · atendió ${cuenta.mesero}` : ""}</div>
+                <BotonAsync cargando="Enviando…" style={styles.sendBtn} onClick={async () => { await enviarPedido(selectedMesa, true); setAvisoOcupada(false); }}>Sí, sumar a esta cuenta</BotonAsync>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>No, el pedido es de otra mesa:</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {mesas.filter((m) => !cuentaCubre(cuenta, m.id)).map((m) => (
+                    <button type="button" key={m.id} style={{ ...styles.propinaPill, minHeight: 44 }} onClick={() => { setAvisoOcupada(false); setMesaAction(null); setSelectedMesa(m.id); }}>{mesaNombre(mesas, m.id)}{cuentaAbiertaDe(m.id) ? " · ocupada" : ""}</button>
+                  ))}
+                </div>
+                <button type="button" style={styles.cancelEditBtn} onClick={cerrar}>Cancelar</button>
+              </>
             )}
-            <button style={styles.modoChoiceBtn} onClick={() => setMesaAction("unir")}>
-              <Users size={15} /> Unir con otra mesa
-            </button>
-          </div>
+          </Hoja>
         )}
-        {mesaAction === "trasladar" && cuenta && (() => {
+        {mesaAction && esMesaNormal && (() => {
+          const vacia = totalItems === 0 && !(cuenta && cuentaItemCount(orders, cuenta.id) > 0);
+          const conCuenta = !!cuenta;
           const pisoSel = variosPisos ? (pisoTraslado || pisoDeMesaId(mesas, selectedMesa, config) || pisoVista) : null;
-          const libres = mesasLibres(selectedMesa, pisoSel);
-          const deLaLista = (variosPisos ? mesas.filter((m) => pisoIdDeMesa(m, config) === pisoSel) : mesas).filter((m) => !mesaMatch(m.id, selectedMesa));
-          const prods = pending.reduce((a, o) => a + o.items.reduce((x, it) => x + (it.qty || 0), 0), 0);
-          const sub = pending.reduce((a, o) => a + o.items.reduce((x, it) => x + (it.qty || 0) * (it.price || 0), 0), 0);
+          const deEsePiso = (variosPisos ? mesas.filter((m) => pisoIdDeMesa(m, config) === pisoSel) : mesas).filter((m) => !mesaMatch(m.id, selectedMesa));
+          const lista = (arr) => arr.map((m) => ({ id: m.id, nombre: m.nombre, ocupada: !!cuentaAbiertaDe(m.id) })).sort((a, b) => Number(a.ocupada) - Number(b.ocupada));
+          const aviso = (t) => avisar({ texto: t, tipo: "ok", duracion: 2000 });
+          const confirmadas = (id) => { mesaConfirmadaRef.current = id; };
           return (
-            <HojaTrasladar
-              origen={{ nombre: tituloMesas, productos: prods, total: sub, mesero: cuenta.mesero }}
-              pisos={variosPisos ? pisos : []} pisoActual={pisoSel} onPiso={setPisoTraslado}
-              libres={libres.map((m) => ({ id: m.id, nombre: m.nombre }))} ocupadas={Math.max(0, deLaLista.length - libres.length)}
-              onConfirmar={(id) => trasladarA(cuenta, id)} onCerrar={() => setMesaAction(null)}
+            <HojaGestionMesa
+              nombre={tituloMesas} inicial={mesaAction === "menu" ? null : mesaAction} vacia={vacia}
+              puedeMover={conCuenta && cuentaItemCount(orders, cuenta.id) > 0} onMover={() => setMoviendo(true)}
+              onCerrar={() => { setMesaAction(null); setPisoTraslado(null); }}
+              trasladar={{
+                sub: conCuenta ? "La cuenta y lo que ya está en cocina se mueven juntos" : "Todo el pedido pasa a la otra mesa",
+                aviso: conCuenta ? "Las mesas ocupadas no aparecen: para juntarlas usa «Unir con otra mesa»" : "",
+                pisos: variosPisos ? pisos : [], pisoActual: pisoSel, onPiso: setPisoTraslado,
+                mesas: conCuenta ? lista(mesasLibres(selectedMesa, pisoSel)) : lista(deEsePiso),
+                onElegir: async (m) => {
+                  if (conCuenta) await trasladarA(cuenta, m.id);
+                  else { confirmadas(m.id); setMesasJuntas((p) => p.filter((j) => !mesaMatch(j, m.id))); setSelectedMesa(m.id); } // el borrador (productos, notas) no depende de la mesa: viaja intacto
+                  aviso(conCuenta ? `Cuenta trasladada a ${m.nombre}` : `Pedido trasladado a ${m.nombre}`);
+                },
+              }}
+              unir={{
+                sub: "Quedarán en una sola cuenta",
+                aviso: mesasOcupadas(selectedMesa, cuenta).length ? "Las mesas ocupadas pasan a ser una sola cuenta con esta" : "",
+                mesas: [...mesasParaJuntar(selectedMesa, cuenta).map((m) => ({ id: m.id, nombre: m.nombre, ocupada: false })), ...mesasOcupadas(selectedMesa, cuenta).map((m) => ({ id: m.id, nombre: m.nombre, ocupada: true }))],
+                onElegir: async (m) => {
+                  if (conCuenta) { if (m.ocupada) await unirCon(cuenta, cuentaAbiertaDe(m.id)); else await juntarMesaLibre(cuenta, m.id); }
+                  else if (m.ocupada) { confirmadas(m.id); setSelectedMesa(m.id); }
+                  else await juntarMesaLibre(null, m.id);
+                  aviso(`${m.nombre} unida`);
+                },
+              }}
             />
           );
         })()}
-        {mesaAction === "unir" && (
-          <div style={styles.mesaActionPanel}>
-            <div style={styles.closeConfirmText}>Juntar mesas libres (quedan en una sola cuenta):</div>
-            <div style={styles.mesaPickerRow}>
-              {mesasParaJuntar(selectedMesa, cuenta).length === 0 && <span style={styles.cajaEmptyText}>No hay mesas libres.</span>}
-              {mesasParaJuntar(selectedMesa, cuenta).map((m) => (
-                <BotonAsync cargando="Juntando…" key={m.id} style={styles.mesaPickerBtn} onClick={() => juntarMesaLibre(cuenta, m.id)}>{m.nombre}</BotonAsync>
-              ))}
-            </div>
-            {mesasOcupadas(selectedMesa, cuenta).length > 0 && (
-              <>
-                <div style={{ ...styles.closeConfirmText, marginTop: 6 }}>{cuenta ? "Juntar con una mesa que ya tiene cuenta (las dos cuentas pasan a una sola):" : "O sumarte a una cuenta ya abierta:"}</div>
-                <div style={styles.mesaPickerRow}>
-                  {mesasOcupadas(selectedMesa, cuenta).map((m) => (
-                    <BotonAsync cargando="Uniendo…" key={m.id} style={styles.mesaPickerBtn} onClick={() => (cuenta ? unirCon(cuenta, cuentaAbiertaDe(m.id)) : (setMesaAction(null), setSelectedMesa(m.id)))}>{m.nombre}</BotonAsync>
-                  ))}
-                </div>
-              </>
-            )}
-            <button style={styles.cancelEditBtn} onClick={() => setMesaAction("menu")}>Volver</button>
-          </div>
-        )}
 
         {esMesaNormal && idsMesas.length > 1 && (
           <div className="ancho" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 12px", borderRadius: 12, border: "1px solid var(--c-e4dfce-o)", background: "var(--c-fffdf8-b)" }}>

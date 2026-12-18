@@ -212,7 +212,7 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
                   if (!ancha) {
                     return (
                       <MesaCuentaCard
-                        key={c.id} cuenta={c} orders={orders} saveCuenta={saveCuenta} saveOrdersMap={saveOrdersMap}
+                        key={c.id} cuentas={cuentas} menu={menu} cuenta={c} orders={orders} saveCuenta={saveCuenta} saveOrdersMap={saveOrdersMap}
                         turnoAbierto={!!turnoAbierto} cajaId={(turnoAbierto && turnoAbierto.cajaId) || null} pisoNombre={hayVariosPisos(config) ? nombrePiso(config, pisoDeMesaId(mesas, c.mesa, config)) : null} usuarioActual={usuarioActual} mesas={mesas} ajustarInventario={ajustarInventario}
                         expanded={false} onToggle={() => setExpandedId(c.id)}
                       />
@@ -258,7 +258,7 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
                     <>
                     <CierraAlCobrar abierta={seleccionada.estado === "abierta"} cerrar={cerrar} />
                     <MesaCuentaCard
-                      key={seleccionada.id} cuenta={seleccionada} orders={orders} saveCuenta={saveCuenta} saveOrdersMap={saveOrdersMap}
+                      key={seleccionada.id} cuentas={cuentas} menu={menu} cuenta={seleccionada} orders={orders} saveCuenta={saveCuenta} saveOrdersMap={saveOrdersMap}
                       turnoAbierto={!!turnoAbierto} cajaId={(turnoAbierto && turnoAbierto.cajaId) || null} pisoNombre={hayVariosPisos(config) ? nombrePiso(config, pisoDeMesaId(mesas, seleccionada.mesa, config)) : null} usuarioActual={usuarioActual} mesas={mesas} ajustarInventario={ajustarInventario}
                       modoPanel doble={ancha} expanded onToggle={cerrar}
                     />

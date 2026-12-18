@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { BotonAsync } from "../componentes/BotonAsync.jsx";
-import { KeyRound, ArrowRightLeft, Eye, EyeOff, AlertCircle, ArrowRight } from "lucide-react";
+import { KeyRound, ArrowRightLeft, Eye, EyeOff, AlertCircle, ArrowRight, X } from "lucide-react";
 
 import { saveRecord, updateShared, subscribeShared, iniciarSesion, enviarCorreoCambioClave, crearCuentaPropietaria, reenviarVerificacion, sesionVerificada } from "../firebase.js";
 import { claveFiltrada, MENSAJE_CLAVE_FILTRADA } from "../clavesSeguras.js";
 import { aplicarMarca } from "../theme.js";
+import { cuentasRecientes, recordarCuenta, olvidarCuenta } from "../cuentasRecientes.js";
 import { leerMarcaCache } from "../marcaCache.js";
 import { VERSION } from "../constantes.js";
 import { styles } from "../estilos.js";
@@ -54,12 +55,12 @@ function MarcoAcceso({ sistema, children }) {
   );
 }
 
-function CampoClave({ value, onChange, placeholder, autoComplete, onEnter }) {
+function CampoClave({ value, onChange, placeholder, autoComplete, onEnter, autoFocus }) {
   const [ver, setVer] = useState(false);
   return (
     <div style={{ position: "relative" }}>
       <input
-        style={{ ...a.input, paddingRight: 46 }} type={ver ? "text" : "password"} autoComplete={autoComplete}
+        autoFocus={autoFocus} style={{ ...a.input, paddingRight: 46 }} type={ver ? "text" : "password"} autoComplete={autoComplete}
         placeholder={placeholder} value={value} onChange={onChange}
         onKeyDown={(e) => e.key === "Enter" && onEnter && onEnter()}
       />
@@ -80,18 +81,25 @@ export function InicioSesion() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [recientes, setRecientes] = useState(cuentasRecientes);
+  const [elegida, setElegida] = useState(null); // persona elegida en la lista: solo falta su clave
+  // Mientras se elige quién eres, ya se van bajando las pantallas de la app (así «Entrar» abre al instante)
+  useEffect(() => { const t = setTimeout(() => { import("./Mesero.jsx").catch(() => {}); import("./Caja.jsx").catch(() => {}); import("./Cocina.jsx").catch(() => {}); }, 400); return () => clearTimeout(t); }, []);
   // Cuando el negocio ya tiene propietario, la opción de "primer ingreso" desaparece para todos.
   const yaTienePropietario = !!sistema && sistema.inicializado === true;
   const puedeCrear = sistema !== undefined && !yaTienePropietario;
   const esCrear = modo === "crear" && puedeCrear;
 
+  const elegirPersona = (c) => { setElegida(c); setCorreo(c.correo); setClave(""); setError(""); setInfo(""); };
+  const otraCuenta = () => { setElegida(null); setCorreo(""); setClave(""); setError(""); setInfo(""); };
+  const quitar = (c) => { olvidarCuenta(c.correo); setRecientes(cuentasRecientes()); };
   const cambiarModo = (m) => { setModo(m); setError(""); setInfo(""); setClave(""); setClave2(""); };
   const entrar = async () => {
     if (!correo.trim() || !clave || enviando) return;
     setEnviando(true); setError(""); setInfo("");
     const r = await iniciarSesion(correo, clave);
     setEnviando(false);
-    if (r.ok) return; // onAuthStateChanged hace el resto
+    if (r.ok) { recordarCuenta({ correo, nombre: elegida && elegida.nombre }); return; } // onAuthStateChanged hace el resto
     setClave("");
     setError(msgAuth(r.code));
   };
@@ -125,7 +133,40 @@ export function InicioSesion() {
       <div style={a.eyebrow}>{esCrear ? "PRIMER INGRESO" : "BIENVENIDO"}</div>
       <div style={a.titulo}>{esCrear ? "Crea la cuenta del propietario" : "Iniciar sesión"}</div>
       {esCrear && <div style={a.texto}>Se hace una sola vez. Esta cuenta queda como <b style={{ color: "#ECEFF3" }}>propietaria</b> y desde ahí creas las cuentas de tu equipo.</div>}
-      <div style={a.campos}>
+      {!esCrear && !elegida && recientes.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }} role="list" aria-label="Personas de este equipo">
+          {recientes.map((c) => (
+            <div key={c.correo} role="listitem" style={a.persona}>
+              <button type="button" style={a.personaBtn} onClick={() => elegirPersona(c)}>
+                <span style={a.avatar}>{(c.nombre || c.correo).trim().charAt(0).toUpperCase()}</span>
+                <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0 }}>
+                  <span style={a.personaNombre}>{c.nombre || c.correo}</span>
+                  {c.nombre && <span style={a.personaCorreo}>{c.correo}</span>}
+                </span>
+              </button>
+              <button type="button" style={a.quitar} aria-label={`Quitar a ${c.nombre || c.correo} de este equipo`} onClick={() => quitar(c)}><X size={14} /></button>
+            </div>
+          ))}
+          <button type="button" style={a.enlace} onClick={() => setElegida({ correo: "", nombre: "", otra: true })}>Usar otro correo</button>
+        </div>
+      )}
+      {!esCrear && elegida && !elegida.otra && (
+        <div style={a.campos}>
+          <div style={{ ...a.persona, cursor: "default" }}>
+            <span style={a.personaBtn}>
+              <span style={a.avatar}>{(elegida.nombre || elegida.correo).trim().charAt(0).toUpperCase()}</span>
+              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0 }}>
+                <span style={a.personaNombre}>{elegida.nombre || elegida.correo}</span>
+                {elegida.nombre && <span style={a.personaCorreo}>{elegida.correo}</span>}
+              </span>
+            </span>
+            <button type="button" style={{ ...a.enlace, whiteSpace: "nowrap" }} onClick={otraCuenta}>Cambiar</button>
+          </div>
+          <input type="email" autoComplete="username" value={correo} readOnly tabIndex={-1} aria-hidden="true" style={{ position: "absolute", opacity: 0, height: 0, width: 0, pointerEvents: "none" }} />
+          <CampoClave autoFocus value={clave} onChange={(e) => { setClave(e.target.value); setError(""); }} placeholder="Clave" autoComplete="current-password" onEnter={entrar} />
+        </div>
+      )}
+      <div style={{ ...a.campos, display: !esCrear && ((elegida && !elegida.otra) || (!elegida && recientes.length > 0)) ? "none" : undefined }}>
         {esCrear && <input style={a.input} autoComplete="name" placeholder="Tu nombre" value={nombre} onChange={(e) => { setNombre(e.target.value); setError(""); }} />}
         <input style={a.input} type="email" inputMode="email" autoComplete="username" autoCapitalize="none" placeholder="Correo electrónico" value={correo} onChange={(e) => { setCorreo(e.target.value); setError(""); }} />
         <CampoClave value={clave} onChange={(e) => { setClave(e.target.value); setError(""); }} placeholder={esCrear ? "Clave (mínimo 10 caracteres)" : "Clave"} autoComplete={esCrear ? "new-password" : "current-password"} onEnter={esCrear ? undefined : entrar} />
@@ -224,6 +265,12 @@ export function SinAcceso({ sesion, perfil, onSalir }) {
 }
 
 const a = {
+  persona: { display: "flex", alignItems: "center", gap: 6, borderRadius: 14, border: "1px solid rgba(255,255,255,.10)", background: "rgba(255,255,255,.05)", padding: "4px 8px 4px 4px" },
+  personaBtn: { flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, minHeight: 52, padding: "4px 8px", background: "transparent", border: "none", color: "#ECEFF3", textAlign: "left", cursor: "pointer", fontFamily: "inherit" },
+  avatar: { width: 38, height: 38, borderRadius: "50%", flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", background: "var(--accent)", color: "var(--accent-fg, #fff)", fontWeight: 700, fontSize: 16 },
+  personaNombre: { fontSize: 15.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" },
+  personaCorreo: { fontSize: 12, color: "#9BA4B0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" },
+  quitar: { width: 32, height: 32, borderRadius: "50%", flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "#9BA4B0", cursor: "pointer" },
   pagina: { minHeight: "100dvh", background: "#1E2227", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, position: "relative", overflow: "hidden", boxSizing: "border-box" },
   brillo: { position: "absolute", top: -180, left: "50%", width: 640, height: 640, transform: "translateX(-50%)", background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 26%, transparent) 0%, transparent 62%)", pointerEvents: "none" },
   columna: { position: "relative", width: "100%", maxWidth: 400, display: "flex", flexDirection: "column", gap: 22 },
