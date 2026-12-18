@@ -155,7 +155,7 @@ export function MenuUsuario({ usuarioActual, config, onCerrar, onIr, onSalir }) 
                 <div style={{ fontSize: 12.5, color: K.muted, lineHeight: 1.45 }}>Te llegará un enlace a <b style={{ color: K.sub }}>{usuarioActual.correo}</b>. Desde ahí creas la clave nueva; la actual sigue funcionando hasta que la cambies.</div>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button style={s.btnGhost} onClick={() => setConfirmClave(false)}>Cancelar</button>
-                  <BotonAsync cargando="Enviando…" style={{ ...s.btnSalir, background: "var(--accent)", opacity: enviando ? 0.6 : 1 }} disabled={enviando} onClick={cambiarClave}>{enviando ? "Enviando…" : "Enviar correo"}</BotonAsync>
+                  <BotonAsync cargando="Enviando…" style={{ ...s.btnSalir, background: "var(--accent)", color: "var(--accent-fg)", opacity: enviando ? 0.6 : 1 }} disabled={enviando} onClick={cambiarClave}>{enviando ? "Enviando…" : "Enviar correo"}</BotonAsync>
                 </div>
               </div>
             )}
@@ -186,7 +186,7 @@ export function MenuUsuario({ usuarioActual, config, onCerrar, onIr, onSalir }) 
 
 const s = {
   cabecera: { display: "flex", alignItems: "center", gap: 14, padding: "4px 2px 8px" },
-  avatar: { width: 52, height: 52, borderRadius: 26, background: "var(--accent)", color: K.cream, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 700, flexShrink: 0 },
+  avatar: { width: 52, height: 52, borderRadius: 26, background: "var(--accent)", color: "var(--accent-fg)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 700, flexShrink: 0 },
   nombre: { fontFamily: "var(--font-display)", fontSize: 21, fontWeight: 700, lineHeight: 1.15, color: K.ink },
   correo: { fontSize: 12.5, color: K.muted, margin: "1px 0 6px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   rol: { display: "inline-block", fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", padding: "3px 9px", borderRadius: 9, background: K.soft, color: K.sub },

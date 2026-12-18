@@ -70,7 +70,7 @@ export function MisHoras({ usuarioActual, onCerrar }) {
                   <button style={styles.sendBtn} onClick={() => setConfirmaSalida(true)}><LogOut size={16} /> Marcar mi salida</button>
                 ) : (
                   <>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "var(--c-242019-t)" }}>¿Te vas ahora? Quedan {minutosLegible(duracionMin(abierto, ahora))} de hoy.</div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "var(--c-242019-t)" }}>{duracionMin(abierto, ahora) < 15 ? `Llevas solo ${minutosLegible(duracionMin(abierto, ahora))} en este turno. Si marcaste por error, toca «Todavía no».` : `¿Te vas ahora? Quedan ${minutosLegible(duracionMin(abierto, ahora))} de hoy.`}</div>
                     <BotonAsync cargando="Marcando…" style={{ ...styles.sendBtn, opacity: trabajando ? 0.5 : 1 }} disabled={trabajando} onClick={marcarSalida}><LogOut size={16} /> Sí, marcar salida</BotonAsync>
                     <button style={styles.cancelEditBtn} onClick={() => setConfirmaSalida(false)}>Todavía no</button>
                   </>
