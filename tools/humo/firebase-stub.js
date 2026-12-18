@@ -30,3 +30,9 @@ export const leerBitacora = async () => ({ ok: true, lista: [] });
 export const borrarBitacora = async () => ({ ok: true });
 export const guardarReparto = async () => ({ ok: true });
 export const anularRepartoPropinas = async () => ({ ok: true });
+
+export const llamadasAcceso = [];
+export const iniciarSesion = async (correo, clave) => { llamadasAcceso.push([correo, clave]); return { ok: true }; };
+export const enviarCorreoCambioClave = async () => ({ ok: true }), crearCuentaPropietaria = async () => ({ ok: true }), reenviarVerificacion = async () => ({ ok: true }), sesionVerificada = async () => true;
+export const ahoraServidor = () => Date.now();
+export const updateShared = (...a) => (typeof a[a.length-1] === 'function' ? () => {} : Promise.resolve(true));
