@@ -21,6 +21,9 @@ for (const a of lista) {
 }
 ok(textoSobre("#0e9f6e") === TEXTO_OSCURO, "el verde esmeralda de la marca lleva texto oscuro");
 ok(textoSobre("#8E2A45") === TEXTO_CLARO, "un color oscuro (vino) lleva texto blanco");
+ok(TEXTO_OSCURO === "#0A0A0A" && TEXTO_CLARO.toUpperCase() === "#FFFFFF", "el texto sobre colores claros es #0A0A0A y sobre oscuros blanco puro");
+for (const c of ["#FFD60A", "#5AC8FA", "#F472B6", "#FF375F", "#FFFFFF"]) ok(textoSobre(c) === TEXTO_OSCURO && contraste(textoSobre(c), c) >= 4.5, `${c} (claro o rosado vivo): texto oscuro con contraste AA`);
+for (const c of ["#1F3A8A", "#6B4FA3", "#C93A33", "#14532D"]) ok(textoSobre(c) === TEXTO_CLARO && contraste(textoSobre(c), c) >= 4.5, `${c} (oscuro o saturado): texto blanco con contraste AA`);
 
 console.log("\n── Chip / pestaña ACTIVA (tinte suave del color de marca) ──");
 for (const a of lista) {
