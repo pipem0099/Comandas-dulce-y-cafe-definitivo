@@ -1,7 +1,7 @@
 {
   "name": "comandas",
   "private": true,
-  "version": "23.28.0",
+  "version": "23.29.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
