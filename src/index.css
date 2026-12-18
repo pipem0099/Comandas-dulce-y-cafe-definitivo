@@ -722,3 +722,39 @@ button[aria-busy="true"] { color: transparent !important; }
 .btn-giro { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: btn-gira .7s linear infinite; }
 @keyframes btn-gira { to { transform: rotate(360deg); } }
 .badge-extra { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--c-b98a2e-t); background: var(--c-fbefd9-b); }
+
+/* — Gestionar mesa (hoja flotante, misma que Comanda) — */
+.gm-hoja { display: flex; flex-direction: column; gap: 12px; padding: 10px 18px 20px; }
+.gm-cab { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
+.gm-x { width: 34px; height: 34px; border-radius: 50%; border: none; display: inline-flex; align-items: center; justify-content: center; background: var(--c-ede7d8-b); color: var(--c-5c5648-t); cursor: pointer; transition: transform .28s cubic-bezier(.32,.72,0,1), background .28s; }
+.gm-atras { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 10px 0 4px; border: none; background: transparent; color: var(--accent-t, var(--c-5b7553-t)); font-size: 15px; font-weight: 600; cursor: pointer; }
+.gm-x:active, .gm-tarjeta:active:not(:disabled), .gm-mesa:active:not(:disabled), .gm-atras:active { transform: scale(.98); }
+.gm-paso { display: flex; flex-direction: column; gap: 12px; animation: gm-entra-adelante .3s cubic-bezier(.32,.72,0,1) both; }
+.gm-paso--atras { animation-name: gm-entra-atras; }
+@keyframes gm-entra-adelante { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes gm-entra-atras { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+.gm-titulo { font-family: var(--font-display); font-size: 24px; font-weight: 700; color: var(--c-242019-t); letter-spacing: -.2px; }
+.gm-sub { font-size: 13.5px; color: var(--c-8a8272-t); margin-top: -8px; }
+.gm-lista { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.gm-tarjeta { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 12px 14px; text-align: left; border-radius: var(--r-card); border: 1px solid var(--c-e4dfce-o); background: var(--c-fffdf8-b); box-shadow: var(--sh-1); color: var(--c-242019-t); cursor: pointer; transition: transform .28s cubic-bezier(.32,.72,0,1), border-color .28s, background .28s; }
+.gm-tarjeta:disabled { opacity: .45; cursor: default; }
+.gm-icono { width: 40px; height: 40px; border-radius: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.gm-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gm-tit { font-size: 16px; font-weight: 700; }
+.gm-det { font-size: 13px; color: var(--c-8a8272-t); }
+.gm-chev { color: var(--c-8a8272-t); flex: none; }
+.gm-aviso { font-size: 13px; color: var(--c-8a8272-t); text-align: center; padding-top: 2px; }
+.gm-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; max-height: 50vh; overflow-y: auto; padding: 2px; }
+.gm-mesa { min-height: 68px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: var(--r-card); border: 1px solid var(--c-e4dfce-o); background: var(--c-fffdf8-b); box-shadow: var(--sh-1); color: var(--c-242019-t); cursor: pointer; transition: transform .28s cubic-bezier(.32,.72,0,1), border-color .28s, background .28s; }
+.gm-mesa:hover:not(:disabled) { border-color: var(--accent); }
+.gm-mesa:disabled { opacity: .55; cursor: default; }
+.gm-mesa[aria-busy="true"] { opacity: 1; border-color: var(--accent); color: var(--c-242019-t); }
+.gm-mesa-n { font-size: 16px; font-weight: 700; min-height: 20px; display: inline-flex; align-items: center; }
+.gm-mesa-e { font-size: 11.5px; font-weight: 600; color: var(--c-5b7553-t); }
+.gm-mesa--ocupada .gm-mesa-e { color: var(--c-b98a2e-t); }
+.gm-vacio { grid-column: 1 / -1; font-size: 14px; color: var(--c-8a8272-t); padding: 14px 0; text-align: center; }
+.mesa-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; flex-shrink: 0; }
+.mesa-cab-tit { display: flex; flex-direction: column; min-width: 0; }
+.mesa-cab-gestionar { min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--c-e4dfce-o); background: var(--c-ede7d8-b); color: var(--c-242019-t); font-size: 14.5px; font-weight: 600; cursor: pointer; transition: transform .28s cubic-bezier(.32,.72,0,1), background .28s, border-color .28s; flex: none; }
+.mesa-cab-gestionar:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { .gm-paso { animation: none; } .gm-tarjeta, .gm-mesa, .gm-x { transition: none; } }

@@ -10,6 +10,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { aplicarMarca } from "./theme.js";
+import { recordarCuenta } from "./cuentasRecientes.js";
 import { useMiColor, olvidarUltimo } from "./miColor.js";
 import { mostrarNotificacionSistema } from "./avisos.js";
 import { esExterna, etiquetaExterna } from "./logica.js";
@@ -459,6 +460,7 @@ export default function App() {
   }, [alertas, esAdminActual]);
 
   // Color, tipografía y logo del negocio (Ajustes → Marca): se aplican en todos los dispositivos.
+  useEffect(() => { if (usuarioActual && usuarioActual.correo) recordarCuenta({ correo: usuarioActual.correo, nombre: usuarioActual.nombre }); }, [usuarioActual && usuarioActual.uid, usuarioActual && usuarioActual.nombre]); // eslint-disable-line react-hooks/exhaustive-deps
   const miColor = useMiColor(usuarioActual);
   useEffect(() => { aplicarMarca(miColor ? { ...config.marca, color: miColor } : config.marca); }, [config.marca, miColor]);
   // Se recuerda en este dispositivo para que la carga y el ingreso salgan ya con la marca.

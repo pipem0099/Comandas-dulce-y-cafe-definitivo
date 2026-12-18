@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { updateShared } from "./firebase.js";
+import { saveRecord } from "./firebase.js";
 
 /* Color de acento de CADA persona: en su perfil (lo sigue a cualquier equipo) y en este equipo como colors_<uid>. */
 const ULTIMO = "colors_ultimo";
@@ -19,5 +19,6 @@ export function useMiColor(usuario) {
 export async function guardarMiColor(uid, color) {
   escribir(`colors_${uid}`, color);
   window.dispatchEvent(new Event("mi-color"));
-  return updateShared(`perfiles/${uid}`, { color });
+  // Se escribe EXACTAMENTE perfiles/<uid>/color: es lo único del perfil que las reglas dejan cambiar a cada persona
+  return saveRecord(`perfiles/${uid}`, "color", color || null);
 }
