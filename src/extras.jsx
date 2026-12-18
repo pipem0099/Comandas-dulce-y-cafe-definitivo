@@ -734,7 +734,7 @@ export function NuevoPedidoExterno({ tipo, onCancel, onCrear }) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {[[0, "Sin hora"], [15, "15 min"], [30, "30 min"], [45, "45 min"], [60, "1 hora"]].map(([m, t]) => (
               <button key={m} type="button" className="toque44" aria-pressed={minutos === m} onClick={() => setMinutos(m)}
-                style={{ padding: "0 14px", borderRadius: 999, border: "1px solid var(--btn2-line)", background: minutos === m ? "var(--accent)" : "var(--btn2-bg)", color: minutos === m ? "#fff" : "var(--btn2-fg)", fontSize: 13.5, fontWeight: 600, cursor: "pointer" }}>{t}</button>
+                style={{ padding: "0 14px", borderRadius: 999, border: "1px solid var(--btn2-line)", background: minutos === m ? "var(--accent)" : "var(--btn2-bg)", color: minutos === m ? "var(--accent-fg)" : "var(--btn2-fg)", fontSize: 13.5, fontWeight: 600, cursor: "pointer" }}>{t}</button>
             ))}
           </div>
         </div>

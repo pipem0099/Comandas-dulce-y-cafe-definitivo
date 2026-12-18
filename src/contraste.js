@@ -17,7 +17,7 @@ export function contraste(a, b) {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-export const TEXTO_OSCURO = "#08130E";
+export const TEXTO_OSCURO = "#0A0A0A";
 export const TEXTO_CLARO = "#FFFFFF";
 
 /** Blanco o casi negro, el que mejor se lea sobre `fondo`. Siempre da 4,5 o más (el punto de cruce está en ~4,6). */

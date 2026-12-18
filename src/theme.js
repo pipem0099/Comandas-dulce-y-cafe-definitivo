@@ -87,6 +87,7 @@ export const ACENTOS = {
   dorado: { nombre: "Dorado", c: "#9A6B2F", t: "#DDB06A" },
   grafito: { nombre: "Grafito", c: "#3F4650", t: "#AEB8C4" },
   violeta: { nombre: "Violeta", c: "#6B4FA3", t: "#B8A2E6" },
+  rosado: { nombre: "Rosado", c: "#FF375F", t: "#FF6482" },
 };
 
 export const FUENTES = {
@@ -102,7 +103,7 @@ export const MARCA_POR_DEFECTO = { color: "esmeralda", fuente: "clasica", logo: 
 function cssPaleta() {
   const claro = Object.entries(PALETA).map(([k, v]) => `${k}:${v[0]};`).join("");
   const oscuro = Object.entries(PALETA).map(([k, v]) => `${k}:${v[1]};`).join("");
-  return `:root{${claro}--accent:#0e9f6e;--accent-t:#0e9f6e;--font-display:${FUENTES.clasica.display};--font-body:${FUENTES.clasica.body};}`
+  return `:root{${claro}--accent:#0e9f6e;--accent-fg:${textoSobre("#0e9f6e")};--neon-text:${textoSobre("#0e9f6e")};--accent-t:#0e9f6e;--font-display:${FUENTES.clasica.display};--font-body:${FUENTES.clasica.body};}`
     + `:root[data-theme="dark"]{color-scheme:dark;${oscuro}}`
     // al imprimir (resumen del día, etc.) siempre en claro, aunque la pantalla esté en oscuro
     + `@media print{:root[data-theme="dark"]{color-scheme:light;${claro}}}`;
