@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { BotonAsync } from "../componentes/BotonAsync.jsx";
-import { ChevronLeft, ChevronRight, Download, LogIn, LogOut, Plus, Printer } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, LogIn, LogOut, Plus, Printer, Trash2 } from "lucide-react";
+import { Hoja } from "../componentes/Hoja.jsx";
+import { avisar } from "../avisos.jsx";
 import { InfoTip } from "../componentes/InfoTip.jsx";
 import { imprimir } from "../impresion.jsx";
 import { HojaPlanilla } from "./hojasLiquidacion.jsx";
@@ -43,7 +45,9 @@ export function HorasEquipo({ equipo = [], usuarioActual, onClose }) {
   const [tipoPeriodo, setTipoPeriodo] = useState("mes");
   const [abierta, setAbierta] = useState(null);       // persona desplegada
   const [editando, setEditando] = useState(null);     // { persona, turno|null }
-  const [aviso, setAviso] = useState("");
+  const setAviso = (t) => avisar({ texto: t, tipo: /No se pudo/.test(t) ? "error" : "ok", duracion: 4000 });
+  const [corto, setCorto] = useState(null);          // salida de un turno de menos de 15 min: pide confirmar
+  const [porBorrar, setPorBorrar] = useState(null);   // { persona, turno } a eliminar
   const [tarifas, setTarifas] = useState(null);       // { uid: tarifa } (solo el administrador las ve)
   const [pagos, setPagos] = useState({});             // { uid: { período: { monto, ts, por } } }
   const [editandoTarifa, setEditandoTarifa] = useState(null);
@@ -95,6 +99,7 @@ export function HorasEquipo({ equipo = [], usuarioActual, onClose }) {
     const ok = await saveRecord(`horasTrabajo/${p.uid}`, nuevoId(), { ...nuevaEntrada({ usuario: p, ahora: Date.now(), creadoPor: quien }) });
     setAviso(ok ? `Entrada de ${p.nombre} marcada.` : "No se pudo marcar la entrada.");
   };
+  const pedirSalida = (r) => (Math.round((Date.now() - r.entradaTs) / 60000) < 15 ? setCorto(r) : marcarSalida(r));
   const marcarSalida = async (r) => {
     const ok = await updateRecord(`horasTrabajo/${r.uid}`, r.id, parcheSalida(r, (tarifas || {})[r.uid], Date.now()));
     setAviso(ok ? `Salida de ${nombreDe(r)} marcada.` : "No se pudo marcar la salida.");
@@ -125,152 +130,175 @@ export function HorasEquipo({ equipo = [], usuarioActual, onClose }) {
     imprimir(<HojaPlanilla filas={filas} totalPagar={totalPagar} etiquetaPeriodo={etiquetaPeriodo} usuario={usuarioActual} config={null} />);
   };
 
+  const hayPagoPend = (p) => { const n = nomina.get(p.uid); return !!n && !n.sinTarifa && n.total > 0 && !(pagos[p.uid] || {})[clavePeriodo]; };
+  const nominaTotal = arbol === null || tarifas === null ? "—" : money(totalPagar);
+
   return (
     <>
       <CabeceraAdmin compacta titulo="Horas del equipo" onClose={onClose} />
-      <div className="ancho ancho-admin" style={{ ...styles.menuScroll, paddingBottom: 40, display: "flex", flexDirection: "column", gap: 14 }}>
+      <div className="ancho ancho-admin hq-layout" style={{ ...styles.menuScroll, paddingBottom: 40 }}>
 
-        {/* Quién está trabajando ahora */}
-        <div style={caja}>
-          <div style={{ ...etiqueta, display: "flex", alignItems: "center", gap: 2 }}>TRABAJANDO AHORA
-            <InfoTip titulo="Cómo se marcan las horas">Cada persona marca su entrada y su salida desde su menú (<b>Mi cuenta → Mis horas</b>), a su hora: no depende de abrir ni cerrar caja. Aquí ves las horas, corriges olvidos y anotas las horas extra.</InfoTip>
-          </div>
-          {trabajandoAhora.length === 0 ? <div style={{ ...nota, marginTop: 4 }}>Nadie ha marcado entrada.</div> : trabajandoAhora.map((r) => (
-            <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: "1px solid var(--c-ede7d8-o)", marginTop: 6 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14.5, fontWeight: 600 }}>{nombreDe(r)}{r.tipo === "reemplazo" ? " · reemplazo" : ""}</div>
-                <div style={{ fontSize: 12.5, color: "var(--c-5c5648-t)" }}>Desde las {timeLabel(r.entradaTs)} · En turno: {reloj(duracionMin(r, ahora))} / {estandarHoras((tarifas || {})[r.uid])}h</div>
-                {duracionMin(r, ahora) > estandarMin((tarifas || {})[r.uid]) && <span className="badge-extra">Tiempo extra: +{reloj(duracionMin(r, ahora) - estandarMin((tarifas || {})[r.uid]))}</span>}
-              </div>
-              <BotonAsync cargando="Marcando…" style={btnChico} onClick={() => marcarSalida(r)}><LogOut size={14} /> Marcar salida</BotonAsync>
+        <div className="hq-col">
+          {/* Trabajando ahora */}
+          <section className="ios-grupo" aria-label="Trabajando ahora">
+            <div style={{ padding: "12px 14px 6px", ...etiqueta, display: "flex", alignItems: "center", gap: 2 }}>TRABAJANDO AHORA
+              <InfoTip titulo="Cómo se marcan las horas">Cada persona marca su entrada y su salida desde su menú (<b>Mi cuenta → Mis horas</b>), a su hora: no depende de abrir ni cerrar caja. Aquí ves las horas, corriges olvidos y anotas las horas extra.</InfoTip>
             </div>
-          ))}
-          {sinSalida.length > 0 && (
-            <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--c-ede7d8-o)" }}>
-              <div style={{ ...etiqueta, color: "var(--c-b98a2e-t)" }}>FALTA MARCAR LA SALIDA</div>
-              {sinSalida.map((r) => (
-                <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0" }}>
-                  <div style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}><b>{nombreDe(r)}</b> · entró el {fechaCorta(diaDe(r.entradaTs))} a las {timeLabel(r.entradaTs)}</div>
-                  <button style={btnChico} onClick={() => setEditando({ persona: { uid: r.uid, nombre: nombreDe(r) }, turno: r })}>Corregir</button>
-                </div>
-              ))}
-              <div style={{ ...nota, fontSize: 12 }}>Estos turnos no suman horas hasta que pongas la hora de salida.</div>
-            </div>
-          )}
-        </div>
-
-        {/* Período */}
-        <Segmentado className="seg--neutro" ariaLabel="Período" radio={9} style={{ display: "flex", background: "var(--c-ede7d8-b)", borderRadius: 12, padding: 3, gap: 2 }}>
-          {PERIODOS.map((p) => (
-            <button key={p.v} role="tab" aria-selected={tipoPeriodo === p.v} onClick={() => setTipoPeriodo(p.v)} style={{ flex: 1, padding: "9px 6px", border: "none", borderRadius: 9, background: "transparent", color: "var(--c-5c5648-t)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{p.label}</button>
-          ))}
-        </Segmentado>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <button style={{ ...styles.stepBtn }} aria-label="Mes anterior" onClick={() => mover(-1)}><ChevronLeft size={16} /></button>
-          <span style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 700, color: "var(--c-242019-t)", textAlign: "center" }}>{etiquetaPeriodo}</span>
-          <button style={{ ...styles.stepBtn }} aria-label="Mes siguiente" onClick={() => mover(1)}><ChevronRight size={16} /></button>
-        </div>
-
-        {totalMin > 0 && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          <div style={caja}>
-            <div style={etiqueta}>HORAS DEL EQUIPO</div>
-            <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{arbol === null ? "—" : minutosLegible(totalMin)}</div>
-          </div>
-          <div style={caja}>
-            <div style={etiqueta}>HORAS EXTRA</div>
-            <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: "var(--c-b98a2e-t)" }}>{arbol === null ? "—" : minutosLegible(totalExtra)}</div>
-          </div>
-        </div>}
-
-        <div style={{ ...caja, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <div>
-            <div style={{ ...etiqueta, display: "flex", alignItems: "center", gap: 2 }}>NÓMINA DEL PERÍODO (A PAGAR)
-              <InfoTip titulo="Cómo sale la nómina">Los pesos salen de las tarifas que pones por persona (toca la persona y luego «Tarifas»). La app no calcula recargos de ley: sirve de base para liquidar. El turno cuenta en el día en que la persona entró. Solo suma turnos con salida marcada.</InfoTip>
-            </div>
-            <div style={{ fontSize: 24, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{arbol === null || tarifas === null ? "—" : money(totalPagar)}</div>
-          </div>
-          
-        </div>
-
-        {/* Personas */}
-        <div style={{ ...caja, padding: "4px 14px" }}>
-          {personas.length === 0 && <div style={{ ...nota, padding: "10px 0" }}>No hay personas activas en el equipo.</div>}
-          {personas.map((p, i) => {
-            const turnos = delPeriodo.filter((r) => r.uid === p.uid).sort((a, b) => b.entradaTs - a.entradaTs);
-            const trabajando = turnoAbiertoDe(todos, p.uid, ahora);
-            const desplegada = abierta === p.uid;
-            return (
-              <div key={p.uid} style={{ borderTop: i === 0 ? "none" : "1px solid var(--c-ede7d8-o)" }}>
-                <button onClick={() => setAbierta(desplegada ? null : p.uid)} aria-expanded={desplegada} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "13px 0", background: "transparent", border: "none", cursor: "pointer", textAlign: "left", color: "var(--c-242019-t)" }}>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 15, fontWeight: 600 }}>{p.nombre}{trabajando ? " · trabajando" : ""}</span>
-                    <span style={{ display: "block", fontSize: 12.5, color: "var(--c-8a8272-t)" }}>
-                      {p.turnos} {p.turnos === 1 ? "turno" : "turnos"} · {p.dias} {p.dias === 1 ? "día" : "días"}{p.extraMin > 0 ? ` · ${minutosLegible(p.extraMin)} extra` : ""}{p.reemplazoMin > 0 ? ` · ${minutosLegible(p.reemplazoMin)} de reemplazo` : ""}
-                    </span>
-                  </span>
-                  <span style={{ textAlign: "right" }}>
-                    <span style={{ display: "block", fontSize: 16, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{minutosLegible(p.min)}</span>
-                    {nomina.get(p.uid) && !nomina.get(p.uid).sinTarifa && <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "var(--c-5b7553-t)", fontVariantNumeric: "tabular-nums" }}>{money(nomina.get(p.uid).total)}</span>}
-                    {tarifas && sinTarifa(tarifas[p.uid]) && p.turnos > 0 && <span style={{ display: "block", fontSize: 11.5, color: "var(--c-b98a2e-t)" }}>sin tarifa</span>}
-                  </span>
-                  <Chevron abierto={desplegada} />
-                </button>
-                {desplegada && (
-                  <div style={{ paddingBottom: 12, display: "flex", flexDirection: "column", gap: 4 }}>
-                    {turnos.length === 0 && <div style={nota}>Sin turnos en este período.</div>}
-                    {turnos.map((r) => {
-                      const e = estadoTurno(r, ahora);
-                      return (
-                        <button key={r.id} onClick={() => setEditando({ persona: p, turno: r })} aria-label={`Corregir turno del ${fechaCorta(diaDe(r.entradaTs))}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 10px", background: "var(--c-fffdf8-b)", border: "1px solid var(--c-ede7d8-o)", borderRadius: 10, cursor: "pointer", textAlign: "left", color: "var(--c-242019-t)" }}>
-                          <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.4 }}>
-                            <b>{fechaCorta(diaDe(r.entradaTs))}</b>{r.tipo === "reemplazo" ? " · reemplazo" : ""}{esDominical(r) ? (r.festivo ? " · festivo" : " · domingo") : ""}<br />
-                            <span style={{ color: "var(--c-5c5648-t)", fontSize: 12.5 }}>{r.sinReloj ? `${String(r.cantidad).replace(".", ",")} turno` : <>{timeLabel(r.entradaTs)} – {e === "cerrado" ? timeLabel(r.salidaTs) : e === "abierto" ? "sigue trabajando" : "falta la salida"}{r.extraMin > 0 ? ` · ${minutosLegible(r.extraMin)} extra` : ""}</>}{r.nota ? ` · ${r.nota}` : ""}</span>
-                          </span>
-                          <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", color: e === "olvido" ? "var(--c-b98a2e-t)" : "inherit" }}>{e === "olvido" ? "revisar" : minutosLegible(duracionMin(r, ahora))}</span>
-                        </button>
-                      );
-                    })}
-                    {(() => {
-                      const n = nomina.get(p.uid);
-                      const pago = (pagos[p.uid] || {})[clavePeriodo];
-                      const total = n ? n.total : 0;
-                      return (
-                        <div style={{ margin: "6px 0 2px", padding: "10px 12px", borderRadius: 12, background: "var(--c-ede7d8-b)", display: "flex", flexDirection: "column", gap: 6 }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14 }}>
-                            <span>A pagar en {etiquetaPeriodo}</span>
-                            <b style={{ fontVariantNumeric: "tabular-nums" }}>{tarifas && sinTarifa(tarifas[p.uid]) ? "falta la tarifa" : money(total)}</b>
-                          </div>
-                          {n && n.faltaSalida > 0 && <div style={{ ...nota, fontSize: 12, color: "var(--c-b98a2e-t)" }}>{n.faltaSalida} {n.faltaSalida === 1 ? "turno sin salida no suma" : "turnos sin salida no suman"} todavía.</div>}
-                          {pago ? (
-                            <div style={{ ...nota, color: "var(--c-5b7553-t)", fontWeight: 600 }}>
-                              Pagado {money(pago.monto)} el {fechaCorta(diaDe(pago.ts))}{pago.por ? ` · ${pago.por}` : ""}.
-                              {pago.monto !== total && <span style={{ color: "var(--c-b98a2e-t)" }}> Ahora el total es {money(total)} (diferencia {money(total - pago.monto)}).</span>}
-                            </div>
-                          ) : null}
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                            <button style={btnChico} onClick={() => setEditandoTarifa(p)}>Tarifas</button>
-                            {!pago && total > 0 && <BotonAsync cargando="Guardando…" style={btnChico} onClick={() => marcarPagado(p, total)}>Marcar pagado {money(total)}</BotonAsync>}
-                            {pago && <BotonAsync cargando="Quitando…" style={btnChico} onClick={() => quitarPago(p)}>Quitar marca de pago</BotonAsync>}
-                          </div>
-                        </div>
-                      );
-                    })()}
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
-                      {!trabajando && <BotonAsync cargando="Marcando…" style={btnChico} onClick={() => marcarEntrada(p)}><LogIn size={14} /> Marcar entrada ahora</BotonAsync>}
-                      <button style={btnChico} onClick={() => setEditando({ persona: p, turno: null })}><Plus size={14} /> Agregar turno</button>
-                    </div>
+            {trabajandoAhora.length === 0 && <div className="ios-fila" style={{ color: "var(--c-8a8272-t)" }}>Nadie ha marcado entrada.</div>}
+            {trabajandoAhora.map((r) => {
+              const extra = duracionMin(r, ahora) - estandarMin((tarifas || {})[r.uid]);
+              return (
+                <div key={r.id} className="ios-fila" style={{ alignItems: "center" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>{nombreDe(r)}{r.tipo === "reemplazo" ? " · reemplazo" : ""}</div>
+                    <div style={{ fontSize: 12.5, color: "var(--c-5c5648-t)" }}>Desde las {timeLabel(r.entradaTs)} · {reloj(duracionMin(r, ahora))} / {estandarHoras((tarifas || {})[r.uid])}h {extra > 0 && <span className="badge-extra">+{reloj(extra)}</span>}</div>
                   </div>
-                )}
-              </div>
-            );
-          })}
+                  <BotonAsync cargando="Marcando…" className="ios-tinted" onClick={() => pedirSalida(r)}><LogOut size={14} /> Salida</BotonAsync>
+                </div>
+              );
+            })}
+            {sinSalida.length > 0 && (
+              <>
+                <div style={{ padding: "10px 14px 2px", ...etiqueta, color: "var(--c-b98a2e-t)", borderTop: "1px solid var(--c-e4dfce-o)" }}>FALTA MARCAR LA SALIDA</div>
+                {sinSalida.map((r) => (
+                  <div key={r.id} className="ios-fila" style={{ borderTop: "none" }}>
+                    <div style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}><b>{nombreDe(r)}</b> · entró el {fechaCorta(diaDe(r.entradaTs))} a las {timeLabel(r.entradaTs)}</div>
+                    <button type="button" className="ios-tinted" onClick={() => setEditando({ persona: { uid: r.uid, nombre: nombreDe(r) }, turno: r })}>Corregir</button>
+                  </div>
+                ))}
+              </>
+            )}
+          </section>
+
+          {/* Período + nómina */}
+          <section className="ios-grupo" aria-label="Período" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+            <Segmentado className="seg--neutro" ariaLabel="Período" radio={9} style={{ display: "flex", background: "var(--c-ede7d8-b)", borderRadius: 12, padding: 3, gap: 2 }}>
+              {PERIODOS.map((p) => (
+                <button key={p.v} role="tab" aria-selected={tipoPeriodo === p.v} onClick={() => setTipoPeriodo(p.v)} style={{ flex: 1, padding: "9px 6px", minHeight: 44, border: "none", borderRadius: 9, background: "transparent", color: "var(--c-5c5648-t)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{p.label}</button>
+              ))}
+            </Segmentado>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <button style={styles.stepBtn} aria-label="Mes anterior" onClick={() => mover(-1)}><ChevronLeft size={16} /></button>
+              <span style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 700, color: "var(--c-242019-t)", textAlign: "center" }}>{etiquetaPeriodo}</span>
+              <button style={styles.stepBtn} aria-label="Mes siguiente" onClick={() => mover(1)}><ChevronRight size={16} /></button>
+            </div>
+          </section>
+
+          <section className="hq-nomina" aria-label="Nómina del período">
+            <div style={{ ...etiqueta, display: "flex", alignItems: "center", gap: 2 }}>NÓMINA DEL PERÍODO
+              <InfoTip titulo="Cómo sale la nómina">Los pesos salen de las tarifas que pones por persona (toca la persona y luego «Tarifas»). La app no calcula recargos de ley: sirve de base para liquidar. El turno cuenta en el día en que la persona entró.</InfoTip>
+            </div>
+            <div style={{ fontSize: 32, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{nominaTotal}</div>
+            {totalMin > 0 && <div style={{ fontSize: 13, color: "var(--c-5c5648-t)" }}>{arbol === null ? "—" : minutosLegible(totalMin)} trabajadas{totalExtra > 0 ? ` · ${minutosLegible(totalExtra)} extra` : ""}</div>}
+          </section>
         </div>
 
-        {aviso && <div role="status" style={{ ...nota, color: "var(--c-5b7553-t)", fontWeight: 600 }}>{aviso}</div>}
-        <button style={{ ...styles.cancelEditBtn, alignSelf: "flex-start", border: "1px solid var(--btn2-line)" }} disabled={delPeriodo.length === 0} onClick={bajar}><Download size={14} /> Descargar para Excel</button>
-        <button style={{ ...styles.cancelEditBtn, alignSelf: "flex-start", border: "1px solid var(--btn2-line)" }} disabled={delPeriodo.length === 0} onClick={imprimirPlanilla}><Printer size={14} /> Imprimir / Guardar PDF</button>
+        <div className="hq-col">
+          {/* Equipo */}
+          <section className="ios-grupo" aria-label="Equipo">
+            {personas.length === 0 && <div className="ios-fila" style={{ color: "var(--c-8a8272-t)" }}>No hay personas activas en el equipo.</div>}
+            {personas.map((p) => {
+              const turnos = delPeriodo.filter((r) => r.uid === p.uid).sort((a, b) => b.entradaTs - a.entradaTs);
+              const trabajando = turnoAbiertoDe(todos, p.uid, ahora);
+              const desplegada = abierta === p.uid;
+              const n = nomina.get(p.uid);
+              const pago = (pagos[p.uid] || {})[clavePeriodo];
+              const total = n ? n.total : 0;
+              const estado = tarifas && sinTarifa(tarifas[p.uid]) && p.turnos > 0 ? { t: "Sin tarifa", c: "var(--c-b98a2e-t)" } : pago ? { t: "Pagado", c: "var(--c-5b7553-t)" } : total > 0 ? { t: "Pendiente", c: "var(--c-b98a2e-t)" } : null;
+              return (
+                <div key={p.uid} style={{ borderTop: "1px solid var(--c-e4dfce-o)" }} className="hq-persona">
+                  <button onClick={() => setAbierta(desplegada ? null : p.uid)} aria-expanded={desplegada} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 64, padding: "10px 14px", background: "transparent", border: "none", cursor: "pointer", textAlign: "left", color: "inherit", fontFamily: "inherit" }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: 15.5, fontWeight: 600 }}>{p.nombre}{trabajando ? " · trabajando" : ""}</span>
+                      <span style={{ display: "block", fontSize: 12.5, color: "var(--c-8a8272-t)" }}>{p.turnos} {p.turnos === 1 ? "turno" : "turnos"} · {minutosLegible(p.min)}{p.extraMin > 0 ? ` · ${minutosLegible(p.extraMin)} extra` : ""}</span>
+                    </span>
+                    <span style={{ textAlign: "right" }}>
+                      {n && !n.sinTarifa && <span style={{ display: "block", fontSize: 15.5, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{money(total)}</span>}
+                      {estado && <span style={{ display: "inline-block", marginTop: 2, fontSize: 11.5, fontWeight: 700, padding: "2px 8px", borderRadius: 999, color: estado.c, background: `color-mix(in srgb, ${estado.c} 16%, transparent)` }}>{estado.t}</span>}
+                    </span>
+                    <Chevron abierto={desplegada} />
+                  </button>
+                  {desplegada && (
+                    <div style={{ padding: "0 12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+                      <div className="ios-grupo" style={{ background: "transparent" }}>
+                        {turnos.length === 0 && <div className="ios-fila" style={{ color: "var(--c-8a8272-t)" }}>Sin turnos en este período.</div>}
+                        {turnos.map((r) => {
+                          const e = estadoTurno(r, ahora);
+                          return (
+                            <div key={r.id} className="ios-fila" style={{ padding: "4px 6px 4px 12px" }}>
+                              <button onClick={() => setEditando({ persona: p, turno: r })} aria-label={`Corregir turno del ${fechaCorta(diaDe(r.entradaTs))}`} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", textAlign: "left", color: "inherit", fontFamily: "inherit" }}>
+                                <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.4 }}>
+                                  <b>{fechaCorta(diaDe(r.entradaTs))}</b>{r.tipo === "reemplazo" ? " · reemplazo" : ""}{esDominical(r) ? (r.festivo ? " · festivo" : " · domingo") : ""}<br />
+                                  <span style={{ color: "var(--c-5c5648-t)", fontSize: 12.5 }}>{r.sinReloj ? `${String(r.cantidad).replace(".", ",")} turno` : <>{timeLabel(r.entradaTs)} – {e === "cerrado" ? timeLabel(r.salidaTs) : e === "abierto" ? "sigue trabajando" : "sin salida marcada"}</>}{r.extraMin > 0 ? ` · ${minutosLegible(r.extraMin)} extra` : ""}{r.nota ? ` · ${r.nota}` : ""}</span>
+                                </span>
+                                <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", color: e === "olvido" ? "var(--c-b98a2e-t)" : "inherit" }}>{e === "olvido" ? "revisar" : r.sinReloj ? "" : minutosLegible(duracionMin(r, ahora))}</span>
+                              </button>
+                              <button type="button" className="ios-quitar" style={{ minWidth: 44, minHeight: 44 }} aria-label={`Eliminar turno del ${fechaCorta(diaDe(r.entradaTs))}`} onClick={() => setPorBorrar({ persona: p, turno: r })}><Trash2 size={16} /></button>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="hq-pago">
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14 }}>
+                          <span>A pagar · {etiquetaPeriodo}</span>
+                          <b style={{ fontVariantNumeric: "tabular-nums" }}>{tarifas && sinTarifa(tarifas[p.uid]) ? "falta la tarifa" : money(total)}</b>
+                        </div>
+                        {n && n.faltaSalida > 0 && <div style={{ ...nota, fontSize: 12, color: "var(--c-b98a2e-t)" }}>{n.faltaSalida} {n.faltaSalida === 1 ? "turno sin salida no suma" : "turnos sin salida no suman"} todavía.</div>}
+                        {pago && (
+                          <div style={{ ...nota, color: "var(--c-5b7553-t)", fontWeight: 600 }}>
+                            Pagado {money(pago.monto)} el {fechaCorta(diaDe(pago.ts))}{pago.por ? ` · ${pago.por}` : ""}
+                            {pago.monto !== total && <span style={{ color: "var(--c-b98a2e-t)" }}> · ahora el total es {money(total)} (diferencia {money(total - pago.monto)})</span>}
+                          </div>
+                        )}
+                        {!pago && total > 0 && <BotonAsync cargando="Guardando…" style={{ ...styles.sendBtn, minHeight: 48 }} onClick={() => marcarPagado(p, total)}>Marcar pagado {money(total)}</BotonAsync>}
+                        {pago && <BotonAsync cargando="Quitando…" className="ios-tinted" onClick={() => quitarPago(p)}>Quitar marca de pago</BotonAsync>}
+                      </div>
+
+                      <div className="hq-acciones">
+                        {!trabajando && <BotonAsync cargando="Marcando…" className="ios-tinted" onClick={() => marcarEntrada(p)}><LogIn size={14} /> Marcar entrada</BotonAsync>}
+                        <button type="button" className="ios-tinted" onClick={() => setEditando({ persona: p, turno: null })}><Plus size={14} /> Agregar turno</button>
+                        <button type="button" className="ios-tinted" onClick={() => setEditandoTarifa(p)}>Tarifas</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+
+          <div className="barra-acciones">
+            <button type="button" className="copiar-resumen" disabled={delPeriodo.length === 0} onClick={bajar}><Download size={14} /> Descargar para Excel</button>
+            <button type="button" className="copiar-resumen" disabled={delPeriodo.length === 0} onClick={imprimirPlanilla}><Printer size={14} /> Imprimir / PDF</button>
+          </div>
+        </div>
       </div>
 
+      {corto && (
+        <Hoja onCerrar={() => setCorto(null)} ancho={440} gap={10} label="Turno muy corto">
+          {({ cerrar }) => (
+            <>
+              <div className="ms-hoja-titulo grande">Turno muy corto</div>
+              <div className="ms-hoja-sub detalle">Este turno duró menos de 15 min{(tarifas || {})[corto.uid] && (tarifas || {})[corto.uid].modo === "dia" ? " y se pagaría como un día completo" : ""}. ¿Lo registras igual o lo descartas?</div>
+              <BotonAsync cargando="Registrando…" style={styles.sendBtn} onClick={async () => { await marcarSalida(corto); cerrar(); }}>Registrarlo igual</BotonAsync>
+              <BotonAsync cargando="Descartando…" className="ios-tinted" style={{ color: "var(--c-c1442d-t)" }} onClick={async () => { await deleteRecord(`horasTrabajo/${corto.uid}`, corto.id); setAviso("Turno descartado."); cerrar(); }}>Descartar este turno</BotonAsync>
+              <button type="button" style={styles.cancelEditBtn} onClick={cerrar}>Seguir en turno</button>
+            </>
+          )}
+        </Hoja>
+      )}
+      {porBorrar && (
+        <Hoja onCerrar={() => setPorBorrar(null)} ancho={440} gap={10} label="Eliminar turno">
+          {({ cerrar }) => (
+            <>
+              <div className="ms-hoja-titulo grande">¿Eliminar este turno?</div>
+              <div className="ms-hoja-sub detalle">{porBorrar.persona.nombre} · {fechaCorta(diaDe(porBorrar.turno.entradaTs))}. Sus horas y su pago dejan de contarse.</div>
+              <BotonAsync cargando="Eliminando…" style={{ ...styles.sendBtn, background: "var(--danger-solid)", color: "var(--danger-fg, #fff)" }} onClick={async () => { await borrar(porBorrar.persona, porBorrar.turno.id); cerrar(); }}>Eliminar turno</BotonAsync>
+              <button type="button" style={styles.cancelEditBtn} onClick={cerrar}>Conservarlo</button>
+            </>
+          )}
+        </Hoja>
+      )}
       {editandoTarifa && (
         <HojaTarifas persona={editandoTarifa} tarifa={(tarifas || {})[editandoTarifa.uid]} onGuardar={(t) => guardarTarifa(editandoTarifa, t)} onCerrar={() => setEditandoTarifa(null)} />
       )}

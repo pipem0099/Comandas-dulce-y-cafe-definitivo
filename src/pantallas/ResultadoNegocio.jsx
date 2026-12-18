@@ -23,10 +23,10 @@ function rangoDe(clave, ahora) {
   f.setDate(1); const fin = f.getTime(); f.setMonth(f.getMonth() - 1); return [f.getTime(), fin];
 }
 
-function Fila({ a, b, sub, color, fuerte, menos }) {
+function Fila({ a, b, color, fuerte, menos }) {
   return (
     <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "9px 0", borderTop: `1px solid ${C.borde}`, fontSize: fuerte ? 16 : 14.5 }}>
-      <span style={{ flex: 1, minWidth: 0, color: fuerte ? C.texto : "var(--c-5c5648-t)", fontWeight: fuerte ? 700 : 500 }}>{menos ? "− " : ""}{a}{sub ? <span style={{ display: "block", fontSize: 12, color: C.suave, fontWeight: 400 }}>{sub}</span> : null}</span>
+      <span style={{ flex: 1, minWidth: 0, color: fuerte ? C.texto : "var(--c-5c5648-t)", fontWeight: fuerte ? 700 : 500 }}>{menos ? "− " : ""}{a}</span>
       <span style={{ color: color || C.texto, fontWeight: fuerte ? 800 : 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{money(b)}</span>
     </div>
   );
@@ -39,7 +39,11 @@ export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, aho
   useEffect(() => subscribeShared("horasTrabajo", {}, setArbolHoras), []);
   useEffect(() => subscribeShared("tarifasPersonal", {}, setTarifas), []);
   const [desde, hasta] = rangoDe(clave, ahora);
-  const listo = arbolHoras !== null && tarifas !== null;
+  const [espera, setEspera] = useState(false); // si horas o tarifas no llegan (p. ej. reglas sin actualizar), no se queda cargando para siempre
+  useEffect(() => { const t = setTimeout(() => setEspera(true), 4000); return () => clearTimeout(t); }, []);
+  const cargado = arbolHoras !== null && tarifas !== null;
+  const listo = cargado;
+  const sinLeer = !cargado && espera;
   const registros = useMemo(() => aplanar(arbolHoras), [arbolHoras]);
   const r = useMemo(() => resultadoDelPeriodo({ ventas, menu, insumos, plantilla, turnos, registrosHoras: registros, tarifas: tarifas || {}, desde, hasta, ahora }), [ventas, menu, insumos, plantilla, turnos, registros, tarifas, desde, hasta, ahora]);
 
@@ -61,21 +65,35 @@ export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, aho
         ))}
       </div>
 
-      <div style={{ background: C.fondo, border: `1px solid ${C.borde}`, borderRadius: 14, padding: "14px 16px", marginBottom: 12 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: C.suave, letterSpacing: 0.5 }}>LO QUE ME QUEDA</div>
-        <div style={{ fontSize: 30, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: !listo ? C.suave : r.quedan >= 0 ? C.verde : C.rojo }}>{listo ? money(r.quedan) : "…"}</div>
+      <div className="an-grid-resultado">
+      <div style={{ background: C.fondo, border: `1px solid ${C.borde}`, borderRadius: 16, padding: "16px 18px", marginBottom: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: C.suave, letterSpacing: 0.5 }}>LO QUE ME QUEDA</span>
+          <InfoTip titulo="Cómo se calcula">
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {r.ventas > 0 && <div>{Math.round(r.cobertura * 100)}% de lo vendido tiene costo anotado.</div>}
+              <div>La nómina cuenta los turnos con salida marcada.</div>
+              <div>{r.cuantosGastos > 0 ? `Los gastos son los ${r.cuantosGastos} anotados en caja como «Gasto del negocio».` : "Los gastos son los que anotas en la caja como «Gasto del negocio»."}</div>
+              <div>No incluye arriendo, servicios ni impuestos (la app no los conoce). Los pagos a proveedores y los retiros tampoco se restan: las compras ya están en el costo de los productos y un retiro no es un gasto.</div>
+            </div>
+          </InfoTip>
+        </div>
+        <div style={{ fontSize: 34, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: !listo ? C.suave : r.quedan >= 0 ? C.verde : C.rojo }}>{listo ? money(r.quedan) : sinLeer ? money(r.quedan) : "Calculando…"}</div>
         {listo && r.quedaPct !== null && <div style={{ fontSize: 13, color: C.suave }}>{Math.round(r.quedaPct)}% de lo vendido</div>}
       </div>
 
-      <div style={{ background: C.fondo, border: `1px solid ${C.borde}`, borderRadius: 14, padding: "6px 16px 10px", marginBottom: 12 }}>
+      <div style={{ background: C.fondo, border: `1px solid ${C.borde}`, borderRadius: 16, padding: "4px 18px 8px", marginBottom: 12 }}>
         <Fila a="Ventas (sin propinas, con descuentos)" b={r.ventas} />
-        <Fila menos a="Costo de los productos vendidos" b={r.costoProductos} sub={r.ventas > 0 ? `${Math.round(r.cobertura * 100)}% de lo vendido tiene costo anotado` : undefined} />
+        <Fila menos a="Costo de los productos vendidos" b={r.costoProductos} />
         <Fila a="Margen sobre productos" b={r.margenProductos} fuerte />
-        <Fila menos a="Nómina del período" b={r.nomina} sub="turnos con salida marcada" />
-        <Fila menos a="Gastos del negocio" b={r.gastos} sub={r.cuantosGastos > 0 ? `${r.cuantosGastos} anotados en caja` : "los que anotas en la caja como «Gasto del negocio»"} />
-        <Fila a="Lo que me queda" b={r.quedan} fuerte color={r.quedan >= 0 ? C.verde : C.rojo} />
+        <Fila menos a="Nómina del período" b={r.nomina} />
+        <Fila menos a="Gastos del negocio" b={r.gastos} />
+      </div>
       </div>
 
+      {sinLeer && (
+        <div className="an-nota" style={{ color: C.oro, marginBottom: 8 }}>No se pudieron leer las horas ni las tarifas: la nómina no está incluida. Publica las reglas más recientes de Firebase.</div>
+      )}
       {listo && r.ventas > 0 && r.cobertura < 0.9 && (
         <div className="an-nota" style={{ color: C.oro, marginBottom: 8 }}>Solo el {Math.round(r.cobertura * 100)}% de lo vendido tiene costo. Lo que te queda puede ser MENOR de lo que ves aquí. Anota los costos en la pestaña Costos.</div>
       )}
@@ -91,7 +109,6 @@ export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, aho
       <div className="barra-acciones">
         <CopiarResumen texto={() => armarTexto("Lo que me queda · " + (PERIODOS.find((x) => x[0] === clave) || [])[1], null, [["Resultado", [["Ventas (sin propinas)", money(r.ventas)], ["Costo de productos", "−" + money(r.costoProductos)], ["Margen sobre productos", money(r.margenProductos)], ["Nómina", "−" + money(r.nomina)], ["Gastos del negocio", "−" + money(r.gastos)], ["Lo que me queda", money(r.quedan)]]]])} />
         <button type="button" className="copiar-resumen" onClick={imprimirResultado}><Printer size={14} /><span>Imprimir / PDF</span></button>
-        <InfoTip titulo="Qué no incluye">No incluye arriendo, servicios ni impuestos (la app no los conoce). Los pagos a proveedores y los retiros tampoco se restan: las compras ya están en el costo de los productos y un retiro no es un gasto. La nómina usa las tarifas que pusiste, sin recargos de ley.</InfoTip>
       </div>
     </>
   );

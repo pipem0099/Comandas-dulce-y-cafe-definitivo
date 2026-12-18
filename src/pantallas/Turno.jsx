@@ -399,7 +399,7 @@ const t = {
   meta: { fontSize: 11.5, color: "var(--c-8a8272-t)" },
   etiqueta: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5, letterSpacing: 1.3, color: "#9BA4B0", fontWeight: 700 },
   responsable: { display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "var(--c-f1ecdd-b)", borderRadius: 12, color: "var(--c-242019-t)" },
-  avatar: { width: 38, height: 38, borderRadius: 19, background: "var(--accent)", color: "#F4F6F8", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 700, flexShrink: 0 },
+  avatar: { width: 38, height: 38, borderRadius: 19, background: "var(--accent)", color: "var(--accent-fg)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 700, flexShrink: 0 },
   btnMov: { ...styles.modoChoiceBtn, flex: 1, width: "auto", fontSize: 14, fontWeight: 600 },
   movBox: { background: "var(--c-fffdf8-b)", border: "1px solid var(--c-e4dfce-o)", borderRadius: 12, padding: "10px 12px" },
   movHead: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 2 },

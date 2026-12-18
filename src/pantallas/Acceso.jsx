@@ -286,7 +286,7 @@ const a = {
   campos: { display: "flex", flexDirection: "column", gap: 10, marginTop: 4 },
   input: { width: "100%", boxSizing: "border-box", padding: "14px 15px", background: "#16191E", border: "1px solid #2A2F36", borderRadius: 12, color: "#ECEFF3", fontSize: 15, fontFamily: "var(--font-body)" },
   ojo: { position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "#8F99A6", cursor: "pointer" },
-  boton: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6, padding: "15px 16px", background: "var(--accent)", color: "#F4F6F8", border: "none", borderRadius: 12, fontSize: 15, fontWeight: 700, letterSpacing: 0.3, cursor: "pointer", boxShadow: "0 10px 28px -10px color-mix(in srgb, var(--accent) 70%, transparent)" },
+  boton: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6, padding: "15px 16px", background: "var(--accent)", color: "var(--accent-fg)", border: "none", borderRadius: 12, fontSize: 15, fontWeight: 700, letterSpacing: 0.3, cursor: "pointer", boxShadow: "0 10px 28px -10px color-mix(in srgb, var(--accent) 70%, transparent)" },
   error: { display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13, color: "#F0A3A0", background: "rgba(193,68,45,0.12)", border: "1px solid rgba(193,68,45,0.35)", borderRadius: 10, padding: "10px 12px", lineHeight: 1.4 },
   info: { fontSize: 13, color: "#5FCAA0", lineHeight: 1.45 },
   enlaces: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4, marginTop: 4 },

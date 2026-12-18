@@ -36,11 +36,11 @@ const firmado = (v) => `${v >= 0 ? "+" : "−"}${money(Math.abs(v))}`;
 
 function Tabs({ valor, onChange, opciones }) {
   return (
-    <FilaTabs style={{ ...styles.cajaTabSwitch, padding: "0 0 12px" }}>
+    <div className="an-tabs" role="tablist" aria-label="Secciones de análisis">
       {opciones.map(([k, t]) => (
-        <button key={k} style={{ ...styles.cajaTabBtn, ...(valor === k ? styles.cajaTabBtnActive : {}) }} aria-current={valor === k ? "true" : undefined} onClick={() => onChange(k)}>{t}</button>
+        <button key={k} type="button" role="tab" className="an-tab" aria-selected={valor === k} aria-current={valor === k ? "true" : undefined} onClick={() => onChange(k)}>{t}</button>
       ))}
-    </FilaTabs>
+    </div>
   );
 }
 function Linea({ a, b, sub, color, fuerte, onClick }) {

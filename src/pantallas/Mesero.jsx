@@ -1,7 +1,7 @@
 import { HojaMoverProductos } from "../componentes/HojaMoverProductos.jsx";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { BotonAsync } from "../componentes/BotonAsync.jsx";
-import { Printer, Plus, Minus, Send, Check, Pencil, Ban, AlertTriangle, Users, ArrowRightLeft, Volume2, VolumeX, MessageSquarePlus, PencilLine, Bike, Phone, MapPin, Search, X, Trash2, Repeat, MoreHorizontal, RotateCcw, Utensils, Link2, CheckCircle2 } from "lucide-react";
+import { Printer, Plus, Minus, Send, Check, Pencil, Ban, AlertTriangle, Users, ArrowRightLeft, Volume2, VolumeX, MessageSquarePlus, PencilLine, Bike, Phone, MapPin, Search, X, Trash2, Repeat, MoreHorizontal, RotateCcw, Utensils, Link2, CheckCircle2, ChevronRight } from "lucide-react";
 import { avisar } from "../avisos.jsx";
 import { actualizarCuenta, registrarAuditoria, ahoraServidor } from "../firebase.js";
 import { parcharCuenta, avisarFalloGuardado } from "../cuentasOps.js";
@@ -20,6 +20,7 @@ import { PlanoSalon } from "../pantallas/Mesas.jsx";
 import { cuentaItemCount, itemsAgregados, NOMBRES_EXTERNOS, faltaEntregar, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
 
 import { Hoja } from "../componentes/Hoja.jsx";
+import { LineaEstados, PASOS, pasoDe } from "./mesero/LineaEstados.jsx";
 import { HojaGestionMesa } from "./mesero/HojaGestionMesa.jsx";
 import { HojaComanda } from "./mesero/HojaComanda.jsx";
 import { ParaServirAhora } from "./mesero/ParaServirAhora.jsx";
@@ -180,6 +181,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   const [selectedMesa, setSelectedMesa] = useState(null);
   const [draft, setDraft] = useState({}); // { itemId: { qty, nota } }
   const [notaAbierta, setNotaAbierta] = useState(false); // la nota para cocina se muestra solo si se pide
+  const [menuRonda, setMenuRonda] = useState(null);
   const [verPedidos, setVerPedidos] = useState(false); // lista de pedidos de la mesa: compacta por defecto
   const [note, setNote] = useState("");
   const [editingOrderId, setEditingOrderId] = useState(null);
@@ -747,18 +749,38 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
           const ext = esExterna(cuenta);
           const vServir = ext ? "Entregar" : "Servir";
           const vParaServir = ext ? "para entregar" : "para servir";
+          const esperaU = activos.filter((o) => o.estado === "pendiente").reduce((a, o) => a + o.items.reduce((x, it) => x + it.qty, 0), 0);
+          const prepU = Math.max(0, enCocinaU - esperaU);
+          const rondaFoco = activos.find((o) => porServir(o) > 0) || activos.slice().sort((a, b) => a.ts - b.ts)[0];
+          const mins = rondaFoco ? Math.max(0, Math.round((Date.now() - rondaFoco.ts) / 60000)) : 0;
+          const foco = !rondaFoco
+            ? { texto: `Todo ${ext ? "entregado" : "servido"}`, color: PASOS[3].color, paso: 4, hace: "" }
+            : listosU > 0
+              ? { texto: `${listosU} ${vParaServir}${prepU + esperaU > 0 ? ` · ${prepU + esperaU} en cocina` : ""}`, color: PASOS[2].color, paso: 3, hace: `hace ${mins} min` }
+              : prepU > 0
+                ? { texto: `${prepU} preparando${esperaU > 0 ? ` · ${esperaU} enviado${esperaU > 1 ? "s" : ""}` : ""}`, color: PASOS[1].color, paso: 2, hace: `hace ${mins} min` }
+                : { texto: `${esperaU} enviado${esperaU > 1 ? "s" : ""} a cocina`, color: PASOS[0].color, paso: 1, hace: `hace ${mins} min` };
           return (
-            <div className="ancho" style={styles.pedidosWrap}>
-              <button style={styles.pedidosResumen} onClick={() => setVerPedidos((v) => !v)}>
-                <span style={styles.pedidosResumenTxt}>
-                  {enCocinaU > 0 && <span className="ms-est ms-est-cocina">● {enCocinaU} en cocina</span>}
-                  {listosU > 0 && <span className="ms-est ms-est-listo">● {listosU} {vParaServir}</span>}
-                  {enCocinaU === 0 && listosU === 0 && <span className="ms-est ms-est-ok">✓ Todo {ext ? "entregado" : "servido"}</span>}
+            <div className="ancho" style={{ padding: "8px 16px" }}>
+              <button className="cap-rondas" onClick={() => setVerPedidos(true)} aria-label="Ver la cuenta y el estado de los pedidos">
+                <span className="cap-fila">
+                  <span className="cap-estado" style={{ color: foco.color }}><b />{foco.texto}</span>
+                  {foco.hace && <span className="cap-tiempo">{foco.hace}</span>}
+                  <span className="cap-total">{money(totalCuenta)} <ChevronRight size={16} aria-hidden="true" /></span>
                 </span>
-                <span style={{ ...styles.pedidosResumenTotal, display: "inline-flex", alignItems: "center", gap: 6 }}>{money(totalCuenta)} <Chevron abierto={verPedidos} size={15} /></span>
+                <LineaEstados paso={foco.paso} />
               </button>
               {verPedidos && (
-                <div style={styles.pedidosLista}>
+                <Hoja onCerrar={() => { setVerPedidos(false); setMenuRonda(null); }} ancho={520} padding="0" gap={0} label="Cuenta de la mesa">
+                  {({ cerrar }) => (
+                    <div className="gm-hoja">
+                      <div className="gm-cab">
+                        <span />
+                        <button type="button" className="gm-x" aria-label="Cerrar" onClick={() => cerrar()}><X size={16} aria-hidden="true" /></button>
+                      </div>
+                      <div className="gm-titulo">{tituloMesas}</div>
+                      <div className="gm-sub">{pending.filter((o) => o.estado !== "servido").length} en curso · {money(totalCuenta)}</div>
+                      <div style={{ ...styles.pedidosLista, maxHeight: "none", overflow: "visible", marginTop: 0, gap: 12 }}>
                   {pending.map((o) => {
                     const puedeModificar = pedidoEditable(o);
                     const hayServidos = o.items.some((it) => itemServidos(o, it) > 0);
@@ -780,12 +802,17 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                             {o.editado && <span style={styles.editedTag}>editado</span>}
                           </span>
                           {puedeModificar && confirmCancelId !== o.id && (
-                            <div style={styles.miniTicketActions}>
-                              <button className="toque44" style={styles.iconBtn} onClick={() => startEdit(o)} title="Modificar"><Pencil size={13} /></button>
-                              {!hayServidos && <button className="toque44" style={{ ...styles.iconBtn, color: "var(--c-c1442d-t)" }} onClick={() => { setMotivoCancel(""); setConfirmCancelId(o.id); }} title="Cancelar"><Ban size={13} /></button>}
-                            </div>
+                            <button className="toque44" style={{ ...styles.iconBtn, ...(menuRonda === o.id ? { background: "var(--seg-on-bg)", color: "var(--seg-on-fg)" } : {}) }} aria-label="Más acciones de la ronda" aria-expanded={menuRonda === o.id} onClick={() => setMenuRonda(menuRonda === o.id ? null : o.id)}><MoreHorizontal size={16} /></button>
                           )}
                         </div>
+                        <LineaEstados paso={pasoDe(o)} etiquetas />
+                        {menuRonda === o.id && puedeModificar && (
+                          <div className="ronda-menu despliega">
+                            <button onClick={() => { setMenuRonda(null); setVerPedidos(false); startEdit(o); }}><Pencil size={15} /> Modificar la ronda</button>
+                            <button onClick={() => { setMenuRonda(null); setVerPedidos(false); setMoviendo(true); }}><ArrowRightLeft size={15} /> Mover productos a otra mesa</button>
+                            {!hayServidos && <button className="peligro" onClick={() => { setMenuRonda(null); setMotivoCancel(""); setConfirmCancelId(o.id); }}><Ban size={15} /> Cancelar la ronda</button>}
+                          </div>
+                        )}
                         {confirmCancelId === o.id && (
                           <div role="alertdialog" aria-label="Confirmar cancelar la ronda" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 10px", borderRadius: 10, border: "1px solid var(--c-c1442d-t)", background: "var(--btn2-bg)" }}>
                             <span style={{ flex: "1 1 100%", fontSize: 13.5, fontWeight: 600, color: "var(--c-c1442d-t)" }}>¿Cancelar esta ronda? Elige el motivo:</span>
@@ -809,7 +836,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                                 <span style={styles.itemEstadoName}>
                                   {it.qty}× {itemNombre(it)}
                                   <span style={{ ...styles.itemEstadoTag, color: sv >= it.qty ? "var(--c-5b7553-t)" : disponibles > 0 ? "var(--c-2f6690-t)" : "var(--c-8a8272-t)" }}>
-                                    {sv >= it.qty ? (ext ? "entregado" : "servido") : disponibles > 0 ? `${disponibles} listo${disponibles > 1 ? "s" : ""} ${vParaServir}` : "en cocina"}
+                                    {sv >= it.qty ? (ext ? "entregado" : "servido") : disponibles > 0 ? `${disponibles} listo${disponibles > 1 ? "s" : ""} ${vParaServir}`   : o.estado === "pendiente" ? "enviado" : "preparando"}
                                     {it.qty > 1 && ` · ${sv}/${it.qty} servidos`}
                                   </span>
                                   {it.cambioDe && <span style={{ ...styles.itemEstadoTag, color: "var(--c-b98a2e-t)" }}>↳ cambió de producto (antes: {it.cambioDe})</span>}
@@ -848,7 +875,10 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
                       </div>
                     );
                   })}
-                </div>
+                      </div>
+                    </div>
+                  )}
+                </Hoja>
               )}
             </div>
           );

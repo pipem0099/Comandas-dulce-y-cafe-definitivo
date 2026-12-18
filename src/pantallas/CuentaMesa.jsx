@@ -119,7 +119,7 @@ export function MesaCuentaCard({ cuentas = [], menu = [], cuenta, orders, saveCu
     return (
       <div style={styles.vueltosBox}>
         <BilletesRapidos monto={monto} recibido={efectivoRecibido} onRecibido={setEfectivoRecibido} />
-        <CampoMonto placeholder={`¿Con cuánto paga? (a cobrar ${money(monto)})`} value={efectivoRecibido} onChange={setEfectivoRecibido} onEnter={confirmarConEnter} />
+        <CampoMonto autoFocus placeholder={`¿Con cuánto paga? (a cobrar ${money(monto)})`} value={efectivoRecibido} onChange={setEfectivoRecibido} onEnter={confirmarConEnter} />
         {efectivoRecibido !== "" && (
           <div style={{ ...styles.diferenciaBox, background: vueltos >= 0 ? "var(--c-e4eee1-b)" : "var(--c-fbe2dc-b)" }}>
             {vueltos < 0 ? `Faltan ${money(Math.abs(vueltos))}` : vueltaPropina && vueltos > 0 ? `Se cobra ${money(monto + vueltos)}: ${money(monto)} + ${money(vueltos)} de propina` : `Total a devolver: ${money(vueltos)}`}
@@ -466,6 +466,10 @@ export function MesaCuentaCard({ cuentas = [], menu = [], cuenta, orders, saveCu
     </button>
   );
 
+  const botonMover = (cuenta.estado === "abierta" && items > 0 && mesas.some((m) => String(m.id) === String(cuenta.mesa)) && (
+          <button style={styles.cuentaClienteBtn} onClick={() => setMoviendo(true)}><ArrowRightLeft size={14} /> Mover productos a otra mesa</button>
+  ));
+
   return (
     <div className="anim-in" style={modoPanel ? { ...styles.mesaCuentaCard, ...panelCobro.card } : styles.mesaCuentaCard}>
       {modoPanel ? (
@@ -516,6 +520,7 @@ export function MesaCuentaCard({ cuentas = [], menu = [], cuenta, orders, saveCu
               </div>
             </div>
           )}
+          {modoPanel && botonMover}
           <PagosRegistrados pagos={pagos} cuenta={cuenta} />
 
           </div>
@@ -623,9 +628,7 @@ export function MesaCuentaCard({ cuentas = [], menu = [], cuenta, orders, saveCu
           </div>
           {verFactura && <DatosFactura valor={cuenta.datosFiscales} onGuardar={(d) => patchCuenta({ datosFiscales: d })} onQuitar={() => patchCuenta({ datosFiscales: null })} onCerrar={() => setVerFactura(false)} />}
 
-          {cuenta.estado === "abierta" && items > 0 && mesas.some((m) => String(m.id) === String(cuenta.mesa)) && (
-            <button style={styles.cuentaClienteBtn} onClick={() => setMoviendo(true)}><ArrowRightLeft size={14} /> Mover productos a otra mesa</button>
-          )}
+          {!modoPanel && botonMover}
           {moviendo && <HojaMoverProductos cuenta={cuenta} orders={orders} cuentas={cuentas} mesas={mesas} menu={menu} usuarioActual={usuarioActual} saveOrdersMap={saveOrdersMap} onCerrar={() => setMoviendo(false)} />}
 
           {total === 0 && pagos.length === 0 && (
