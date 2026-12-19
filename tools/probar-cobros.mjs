@@ -1,5 +1,5 @@
 // Pruebas locales de los cobros (sin internet): que dos dispositivos no se pisen, deshacer, ids y velocidad.   npm run cobros:probar
-import { aplicarPagos, deshacerPagos, deshacerCancelacionDe, idCuentaNueva, claveMesa } from "../src/cobros.js";
+import { pedidosPorCerrarAlCobrar, aplicarPagos, deshacerPagos, deshacerCancelacionDe, idCuentaNueva, claveMesa } from "../src/cobros.js";
 import { pedidoEditable, precioUnitario, costoUnitario, precioDesde } from "../src/logica.js";
 import { cuentaGranTotal, cuentaOrders, pagosDe, dayKey } from "../src/dinero.js";
 
@@ -76,6 +76,12 @@ ok(precioUnitario(copa, [{ p: -20000 }]) === 0 && costoUnitario(copa, [{ c: -999
 ok(costoUnitario({ price: 1000, cost: 0 }, [{ c: 500 }]) === 0, "sin costo en el producto no se inventa uno (el reporte usa receta o estimado)");
 ok(precioUnitario({ price: 10000 }, [{ p: -1000 }, { p: 2000 }]) === 11000, "restar y sumar opciones a la vez");
 ok(precioDesde(copa) === 5750 && precioDesde({ price: 8000 }) === 8000, "«Desde» usa la opción más barata de los grupos obligatorios");
+
+// Para llevar pagado por adelantado: el pedido sigue en cocina
+const pend = [{ id: "o1", estado: "pendiente" }, { id: "o2", estado: "preparando" }, { id: "o3", estado: "servido" }];
+ok(pedidosPorCerrarAlCobrar({ id: "c", mesa: "ext-1", tipo: "llevar" }, pend).length === 0, "Para llevar pagado antes de preparar: no se cierra el pedido, sigue en cocina");
+ok(pedidosPorCerrarAlCobrar({ id: "c", mesa: "ext-2", tipo: "domicilio" }, pend).length === 0, "Domicilio pagado por adelantado: tampoco se cierra");
+ok(pedidosPorCerrarAlCobrar({ id: "c", mesa: 3 }, pend).map((o) => o.id).join() === "o1,o2", "Una mesa que paga al final sí cierra lo que quedó sin marcar");
 
 console.log(`\n${total - fallas} de ${total} pruebas cumplen lo esperado.`);
 if (fallas > 0) { console.error(`✘ ${fallas} prueba(s) fallaron.`); process.exit(1); }
