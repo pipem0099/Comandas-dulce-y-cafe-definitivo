@@ -1,54 +1,54 @@
-import React from "react";
+import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { act } from "react";
-import { ModalOpciones, ProductoConfig } from "../../src/extras.jsx";
+import { ModalOpciones } from "../../src/extras.jsx";
+import { claveLinea, modsTexto, modsAgrupados } from "../../src/logica.js";
 
-/* Opciones que suman o restan: la copa de helado (3 bolas / 1 bola) y «quitar ingredientes». */
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let fallas = 0; const ok = (c, t) => { if (!c) fallas++; console.log(`${c ? "✔" : "✘"} ${t}`); };
-const cont = document.createElement("div"); document.body.appendChild(cont); const root = createRoot(cont);
-const pintar = (el) => act(async () => { root.render(el); });
+const esperar = (ms = 0) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const txt = () => document.body.textContent;
-const btn = (t) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.includes(t));
-const masDe = (nombre) => [...document.body.querySelectorAll("button[aria-label='Más']")].find((b) => b.parentElement.parentElement.textContent.includes(nombre));
-const click = (el) => act(async () => { el.click(); });
+const btn = (t) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.includes(t) || (b.getAttribute("aria-label") || "") === t);
+const click = (el) => act(async () => { el.click(); await new Promise((r) => setTimeout(r, 20)); });
+const escribir = (el, v) => act(async () => { Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(el, v); el.dispatchEvent(new window.Event("input", { bubbles: true })); });
 
-const copa = { id: "m1", name: "Copa de helado con brownie", price: 12000, cost: 5750, cat: "Postres",
-  grupos: [
-    { id: "g1", nombre: "Tamaño", tipo: "uno", requerido: true, opciones: [{ id: "o1", nombre: "Completa (3 bolas)", precio: 0, costo: 0 }, { id: "o2", nombre: "Una bola", precio: -6250, costo: -2250 }] },
-    { id: "g2", nombre: "Quitar", tipo: "varios", requerido: false, quita: true, opciones: [{ id: "o3", nombre: "Sin chantilly", precio: -500, costo: -200 }] },
-  ] };
+ok(modsTexto([{ g: "s", o: "f", n: "Fresa" }, { g: "s", o: "f", n: "Fresa" }, { g: "s", o: "b", n: "Brownie" }]) === "2× Fresa, Brownie", "Opciones repetidas se cuentan: 2× Fresa, Brownie");
+ok(claveLinea("m", [{ g: "s", o: "f" }], "") !== claveLinea("m", [{ g: "s", o: "f" }], "sin crema") && claveLinea("m", [], "a") !== claveLinea("m", [], ""), "La nota hace distinta la línea");
+ok(claveLinea("m", [{ g: "s", o: "f" }, { g: "s", o: "b" }], "x") === claveLinea("m", [{ g: "s", o: "b" }, { g: "s", o: "f" }], "x"), "El orden de las opciones no cambia la línea");
 
-/* Al tomar el pedido */
-let agregado = null;
-await pintar(<ModalOpciones item={copa} onClose={() => {}} onAdd={(mods, q) => { agregado = { mods, q }; }} />);
-ok(txt().includes("Desde") && txt().includes("5.750"), "Pedido: «Desde» muestra el precio de la opción más barata (5.750)");
-ok(txt().includes("−") && txt().includes("6.250"), "Pedido: la opción que resta se ve con «−»");
-await click(masDe("Una bola"));
-ok(txt().includes("5.750") && txt().includes("1 unidad"), "Pedido: al elegir «Una bola» el total baja a 5.750");
-await click(btn("Sin chantilly"));
-ok(txt().includes("5.250"), "Pedido: «Sin chantilly» RESTA (no suma): 5.250");
+const item = { id: "m", name: "Copa", price: 12000, grupos: [{ id: "s", nombre: "Sabores", tipo: "varios", requerido: true, max: 3, opciones: [{ id: "f", nombre: "Fresa", precio: 0 }, { id: "b", nombre: "Brownie", precio: 0 }] }] };
+const agregados = [];
+const cont = document.createElement("div"); document.body.appendChild(cont);
+await act(async () => { createRoot(cont).render(<ModalOpciones item={item} onClose={() => {}} onAdd={(mods, qty, nota) => agregados.push({ mods, qty, nota })} />); });
+await esperar(30);
+ok(txt().includes("0 / 3") && !document.querySelector(".un-tabs"), "Una unidad: contadores por sabor con progreso 0 / 3 y sin pestañas");
+await click(btn("Una más"));
+ok(document.querySelectorAll(".un-tab").length === 2 && txt().includes("Copa 1") && txt().includes("Copa 2"), "Con 2 unidades aparecen las pestañas Copa 1 y Copa 2");
+await click(btn("Más Fresa")); await click(btn("Más Fresa")); await click(btn("Más Brownie"));
+ok(txt().includes("3 / 3") && btn("Más Fresa").disabled && btn("Más Brownie").disabled, "Al llegar al límite el + se desactiva");
+await esperar(400);
+ok(document.querySelector('.un-tab[aria-selected="true"]').textContent.includes("Copa 2") && !!document.querySelector(".un-tab.ok"), "Al completar la unidad avanza sola a la siguiente y la marca completa");
 await click(btn("Agregar al pedido"));
-ok(agregado && agregado.mods.length === 2 && agregado.mods.reduce((a, m) => a + m.p, 0) === -6750 && agregado.mods.reduce((a, m) => a + m.c, 0) === -2450, "Pedido: las opciones llevan precio y costo con signo");
+ok(agregados.length === 0, "No agrega mientras falte completar una unidad");
+await click([...document.querySelectorAll(".un-tab")][0]);
+await click(btn("Copiar a todas"));
+await click([...document.querySelectorAll(".un-tab")][1]);
+ok(txt().includes("3 / 3"), "«Copiar a todas» pasa los sabores a la otra unidad");
+await escribir(document.querySelector('input[placeholder^="Nota para Copa 2"]'), "sin crema");
+await click(btn("Agregar al pedido"));
+ok(agregados.length === 2 && agregados.every((a) => a.qty === 1) && agregados.some((a) => a.nota === "sin crema"), "Distinta nota → dos líneas aparte");
+ok(modsTexto(agregados[0].mods) === "2× Fresa, Brownie", "La línea guarda 2× Fresa, Brownie");
 
-/* Editor del producto */
-let guardado = null;
-await pintar(<ProductoConfig item={copa} config={{}} insumos={[]} onSave={(p) => { guardado = p; }} onClose={() => {}} />);
-ok(txt().includes("Precio") && txt().includes("Costo"), "Editor: cada opción tiene su precio y su costo");
-const signos = [...document.body.querySelectorAll("button")].filter((b) => /resta|suma/.test(b.getAttribute("aria-label") || ""));
-ok(signos.length === 6, "Editor: cada precio y costo tiene su botón +/− (" + signos.length + ")");
-ok(signos[2].textContent === "−" && signos[0].textContent === "+", "Editor: la opción de −6.250 aparece con «−»; la de 0 con «+»");
-await click(btn("Guardar"));
-const o2 = guardado.grupos[0].opciones[1], o3 = guardado.grupos[1].opciones[0];
-ok(o2.precio === -6250 && o2.costo === -2250 && o3.precio === -500 && guardado.grupos[1].quita === true, "Editor: guarda los montos con signo y la marca «quita»");
+// Misma configuración y misma nota → UNA línea de 2
+agregados.length = 0;
+document.body.innerHTML = "";
+const c2 = document.createElement("div"); document.body.appendChild(c2);
+await act(async () => { createRoot(c2).render(<ModalOpciones item={item} onClose={() => {}} onAdd={(mods, qty, nota) => agregados.push({ mods, qty, nota })} />); });
+await esperar(30);
+await click(btn("Una más"));
+await click(btn("Más Fresa")); await click(btn("Más Fresa")); await click(btn("Más Brownie")); await esperar(400);
+await click([...document.querySelectorAll(".un-tab")][0]);
+await click(btn("Copiar a todas"));
+await click(btn("Agregar al pedido"));
+ok(agregados.length === 1 && agregados[0].qty === 2 && modsTexto(agregados[0].mods) === "2× Fresa, Brownie", "Dos copas iguales → una línea «2× Copa» con 2× Fresa, Brownie");
 
-/* Plantilla «Quitar ingredientes»: lo que se escribe resta, no suma */
-await pintar(<ProductoConfig key="m2" item={{ id: "m2", name: "Sándwich", price: 10000, cost: 4000, cat: "x" }} config={{}} insumos={[]} onSave={(p) => { guardado = p; }} onClose={() => {}} />);
-await click(btn("+ Quitar ingredientes"));
-const ins = [...document.body.querySelectorAll("input")].filter((i) => i.placeholder === "0");
-await act(async () => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(ins[1], "1000"); ins[1].dispatchEvent(new Event("input", { bubbles: true })); });
-await click(btn("Guardar"));
-ok(guardado.grupos[0].quita === true && guardado.grupos[0].opciones[0].precio === -1000, "Quitar ingredientes: el precio escrito (1.000) se guarda como −1.000");
-
-console.log(fallas ? `\n✘ ${fallas} fallas` : "\nTodo bien en el humo de Opciones");
-process.exit(fallas ? 1 : 0);
+console.log(fallas ? `✘ ${fallas} fallas` : "Todo correcto"); process.exit(fallas ? 1 : 0);
