@@ -5,6 +5,14 @@
  * Se prueban con `npm run cobros:probar`.
  */
 import { cuentaGranTotal, pagosDe, dayKey } from "./dinero.js";
+import { esExterna } from "./logica.js";
+
+/** Pedidos que se dan por servidos al cobrar la cuenta por completo (en una mesa, si ya pagó es porque ya consumió).
+ *  Un pedido PARA LLEVAR o DOMICILIO se paga muchas veces ANTES de prepararse: no se toca, sigue en cocina hasta que salga y se entregue. */
+export function pedidosPorCerrarAlCobrar(cuenta, ordersDeLaCuenta) {
+  if (esExterna(cuenta)) return [];
+  return (ordersDeLaCuenta || []).filter((o) => o.estado === "pendiente" || o.estado === "preparando" || o.estado === "listo");
+}
 
 /**
  * Suma pagos a la cuenta.

@@ -25,9 +25,12 @@ export function fmtNum(n) {
  * distintas = 2 líneas). El `id` de la línea incluye las opciones elegidas;
  * `baseId` es el producto del menú. `price` ya incluye lo que suman las opciones.
  */
-export function claveLinea(baseId, mods) {
-  if (!mods || mods.length === 0) return baseId;
-  return `${baseId}~${mods.map((m) => `${m.g}:${m.o}`).sort().join("|")}`;
+export function claveLinea(baseId, mods, nota = "") {
+  const n = String(nota || "").trim();
+  // La nota entra en la clave (resumida): dos unidades con lo mismo pero notas distintas son líneas distintas.
+  const h = n ? `#${[...n].reduce((a, c) => ((a * 31 + c.charCodeAt(0)) >>> 0), 7).toString(36)}` : "";
+  if (!mods || mods.length === 0) return `${baseId}${h}`;
+  return `${baseId}~${mods.map((m) => `${m.g}:${m.o}`).sort().join("|")}${h}`;
 }
 // Una opción puede SUMAR (extra) o RESTAR (una bola en vez de tres, quitar un ingrediente): su precio `p` y su costo `c` llevan signo.
 // El precio nunca baja de 0.
@@ -51,8 +54,14 @@ export function precioDesde(item) {
   }, 0);
   return Math.max(0, base + extra);
 }
-export function modsTexto(mods) {
-  return (mods || []).map((m) => m.n).join(", ");
+/** Opciones repetidas se cuentan: dos «Fresa» y un «Brownie» → ["2× Fresa", "Brownie"]. Mantiene el orden de aparición. */
+export function modsAgrupados(mods) {
+  const cuenta = new Map();
+  (mods || []).forEach((m) => { const k = `${m.g}:${m.o}`; const c = cuenta.get(k); if (c) c.q += 1; else cuenta.set(k, { n: m.n, q: 1 }); });
+  return [...cuenta.values()].map((c) => (c.q > 1 ? `${c.q}× ${c.n}` : c.n));
+}
+export function modsTexto(mods, sep = ", ") {
+  return modsAgrupados(mods).join(sep);
 }
 export function itemNombre(it) {
   return it.mods && it.mods.length ? `${it.name} (${modsTexto(it.mods)})` : it.name;

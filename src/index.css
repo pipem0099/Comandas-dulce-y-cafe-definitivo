@@ -799,3 +799,20 @@ button[aria-busy="true"] { color: transparent !important; }
 .hq-pago { border-radius: 14px; padding: 12px; background: var(--c-ede7d8-b); display: flex; flex-direction: column; gap: 8px; }
 .hq-acciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 @media (min-width: 900px) { .hq-layout { grid-template-columns: minmax(300px, 380px) 1fr; } }
+
+/* — Unidades de un producto personalizable (Copa 1, Copa 2…) — */
+.un-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.un-tabs::-webkit-scrollbar { display: none; }
+.un-tab { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 180px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--btn2-line); background: var(--btn2-bg); color: var(--btn2-fg); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background .28s cubic-bezier(.32,.72,0,1), color .28s, border-color .28s, transform .28s; }
+.un-tab:active { transform: scale(.98); }
+.un-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.un-tab[aria-selected="true"] { background: var(--chip-on-bg); color: var(--chip-on-fg); border-color: var(--chip-on-line); }
+.un-tab.ok:not([aria-selected="true"]) { color: var(--c-5b7553-t); border-color: color-mix(in srgb, var(--c-5b7553-t) 45%, transparent); }
+.un-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--c-8a8272-t); margin-top: -4px; }
+.un-copiar { min-height: 36px; padding: 0 8px; border: none; background: transparent; color: var(--accent-t); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+
+/* — Editor de opciones: grupos y opciones desplegables (una abierta a la vez) — */
+.op-cab { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 14px; background: transparent; border: none; color: var(--c-242019-t); cursor: pointer; font-family: inherit; transition: background .28s cubic-bezier(.32,.72,0,1); }
+.op-cab:active { background: var(--c-ede7d8-b); }
+.op-cab--op { min-height: 48px; }
+.op-grupo:first-child, .op-opcion:first-child { border-top: none !important; }

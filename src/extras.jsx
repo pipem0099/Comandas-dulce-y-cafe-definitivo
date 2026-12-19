@@ -7,11 +7,12 @@ import { ACENTOS, FUENTES, MARCA_POR_DEFECTO, reducirLogo, vibrar } from "./them
 import { Hoja } from "./componentes/Hoja.jsx";
 import { EditorMensajes } from "./componentes/EditorMensajes.jsx";
 import { Selector } from "./componentes/Campos.jsx";
+import { InfoTip } from "./componentes/InfoTip.jsx";
 import { getUmbrales, UMBRALES_DEFECTO, LIMITES_UMBRAL } from "./tiempos.js";
 import { getCajas, CAJA_BASE, turnosSinCaja } from "./pisos.js";
 import { updateRecord } from "./firebase.js";
 import {
-  uid, money, fmtNum, precioUnitario, precioDesde, getEstaciones, UNIDADES, estadoStock, costoReceta, TIPO_META,
+  uid, money, fmtNum, claveLinea, precioUnitario, precioDesde, getEstaciones, UNIDADES, estadoStock, costoReceta, TIPO_META,
 } from "./logica.js";
 
 /* Pantallas nuevas: variantes, configuración de producto, ajustes del negocio
@@ -151,45 +152,122 @@ function Interruptor({ checked, onChange, children }) {
 
 /* ───────── 1. Elegir opciones de un producto (al tomar el pedido) ───────── */
 
-export function ModalOpciones({ item, onClose, onAdd }) {
+export function ModalOpciones({ item, onClose, onAdd, unica = false }) {
   const grupos = item.grupos || [];
-  const [sel, setSel] = useState({});
-  const [qty, setQty] = useState(1);
-  const [nota, setNota] = useState("");
-
-  const toggle = (g, o) => {
-    vibrar(8);
-    setSel((prev) => {
-      const cur = prev[g.id] || [];
-      if (g.tipo === "uno") {
-        if (cur[0] === o.id && !g.requerido) return { ...prev, [g.id]: [] };
-        return { ...prev, [g.id]: [o.id] };
-      }
-      if (cur.includes(o.id)) return { ...prev, [g.id]: cur.filter((v) => v !== o.id) };
-      if (g.max && cur.length >= g.max) return prev;
-      return { ...prev, [g.id]: [...cur, o.id] };
-    });
-  };
-
-  // Si el producto tiene un grupo obligatorio de "elegir uno" (ej. Sabor), cada opción lleva su propia cantidad:
-  // "2 de lulo + 1 de mora" se pide en una sola pantalla.
+  // Producto con un grupo obligatorio de «elegir uno» (ej. Sabor): cada opción lleva su propia cantidad (modo clásico).
   const grupoCant = grupos.find((g) => g.tipo === "uno" && g.requerido && (g.opciones || []).length >= 2) || null;
-  const [cantOpc, setCantOpc] = useState({}); // id de opción -> cantidad
+  const [cantOpc, setCantOpc] = useState({}); // modo clásico: id de opción -> cantidad
   const cambiarCant = (oid, d) => { vibrar(8); setCantOpc((p) => { const n = Math.max(0, Math.min(99, (p[oid] || 0) + d)); const c = { ...p }; if (n === 0) delete c[oid]; else c[oid] = n; return c; }); };
   const totalCant = Object.values(cantOpc).reduce((a, b) => a + b, 0);
-  const modsDe = (oidPrincipal) => grupos.flatMap((g) => {
-    const elegidas = grupoCant && g.id === grupoCant.id ? [oidPrincipal] : (sel[g.id] || []);
-    return elegidas.map((oid) => { const o = (g.opciones || []).find((v) => v.id === oid); return o ? { g: g.id, o: o.id, n: o.nombre, p: o.precio || 0, c: o.costo || 0 } : null; }).filter(Boolean);
+
+  // Unidades independientes: cada una (Copa 1, Copa 2…) tiene sus propias opciones —con cantidad por sabor— y su propia nota.
+  const [qty, setQty] = useState(1);
+  const [unidades, setUnidades] = useState([{ sel: {}, nota: "" }]);
+  const [activa, setActiva] = useState(0);
+  const cambiarQty = (n) => {
+    const q = Math.max(1, Math.min(99, n));
+    setQty(q);
+    setUnidades((prev) => (q > prev.length ? [...prev, ...Array.from({ length: q - prev.length }, () => ({ sel: {}, nota: "" }))] : prev.slice(0, q)));
+    setActiva((a) => Math.min(a, q - 1));
+  };
+  const u = unidades[Math.min(activa, unidades.length - 1)];
+  const etiqueta = (i) => `${item.name} ${i + 1}`;
+
+  const total = (un, g) => Object.values(un.sel[g.id] || {}).reduce((a, b) => a + b, 0);
+  const sat = (un, g) => (g.tipo === "uno" ? total(un, g) >= 1 : g.max > 0 ? total(un, g) === g.max : total(un, g) >= 1);
+  const propios = grupos.filter((g) => !(grupoCant && g.id === grupoCant.id));
+  const faltanDe = (un) => propios.filter((g) => g.requerido && !sat(un, g));
+  const completa = (un) => {
+    const req = propios.filter((g) => g.requerido);
+    if (req.length) return req.every((g) => sat(un, g));
+    return propios.some((g) => g.tipo === "varios" && g.max > 0 && total(un, g) === g.max);
+  };
+
+  const cambiar = (g, o, delta) => {
+    vibrar(8);
+    const actual = unidades[activa];
+    const cur = { ...(actual.sel[g.id] || {}) };
+    if (g.tipo === "uno") {
+      if (cur[o.id] && !g.requerido) delete cur[o.id]; else { Object.keys(cur).forEach((k) => delete cur[k]); cur[o.id] = 1; }
+    } else if (g.quita) {
+      if (cur[o.id]) delete cur[o.id]; else cur[o.id] = 1;
+    } else {
+      const n = (cur[o.id] || 0) + delta;
+      const ya = Object.values(cur).reduce((a, b) => a + b, 0);
+      if (n < 0 || (delta > 0 && g.max > 0 && ya >= g.max)) return;
+      if (n === 0) delete cur[o.id]; else cur[o.id] = n;
+    }
+    const nueva = { ...actual, sel: { ...actual.sel, [g.id]: cur } };
+    const arr = unidades.map((x, i) => (i === activa ? nueva : x));
+    setUnidades(arr);
+    // Al completar una unidad se pasa sola a la siguiente (solo si lo que se tocó era un límite o lo último obligatorio)
+    const llegoAlLimite = g.tipo === "varios" && g.max > 0 && total(nueva, g) === g.max;
+    const soloObligatorios = grupos.every((q) => q.requerido);
+    if (!grupoCant && qty > 1 && activa < qty - 1 && !completa(actual) && completa(nueva) && (llegoAlLimite || soloObligatorios)) {
+      const sig = arr.findIndex((x, i) => i > activa && !completa(x));
+      setTimeout(() => setActiva(sig >= 0 ? sig : activa + 1), 260);
+    }
+  };
+  const copiarATodas = () => {
+    vibrar(12);
+    const molde = JSON.parse(JSON.stringify(unidades[activa].sel));
+    setUnidades((prev) => prev.map((x, i) => (i === activa ? x : { ...x, sel: JSON.parse(JSON.stringify(molde)) })));
+  };
+
+  // Opciones elegidas de una unidad (cada «2× Fresa» son dos entradas: el precio y el costo suman por cada una)
+  const modsUnidad = (un, oidPrincipal = null) => grupos.flatMap((g) => {
+    if (grupoCant && g.id === grupoCant.id) {
+      const o = (g.opciones || []).find((v) => v.id === oidPrincipal);
+      return o ? [{ g: g.id, o: o.id, n: o.nombre, p: o.precio || 0, c: o.costo || 0 }] : [];
+    }
+    return (g.opciones || []).flatMap((o) => Array.from({ length: (un.sel[g.id] || {})[o.id] || 0 }, () => ({ g: g.id, o: o.id, n: o.nombre, p: o.precio || 0, c: o.costo || 0 })));
   });
-  const faltan = grupos.filter((g) => g.requerido && !(grupoCant && g.id === grupoCant.id) && (sel[g.id] || []).length === 0);
-  const totalPrecio = grupoCant ? Object.entries(cantOpc).reduce((a, [oid, q]) => a + precioUnitario(item, modsDe(oid)) * q, 0) : null;
-  const mods = grupos.flatMap((g) =>
-    (sel[g.id] || []).map((oid) => {
-      const o = (g.opciones || []).find((v) => v.id === oid);
-      return o ? { g: g.id, o: o.id, n: o.nombre, p: o.precio || 0, c: o.costo || 0 } : null;
-    }).filter(Boolean)
-  );
-  const unit = precioUnitario(item, mods);
+
+  const faltaUnidades = grupoCant ? (faltanDe(unidades[0]).length ? [0] : []) : unidades.map((x, i) => (faltanDe(x).length ? i : -1)).filter((i) => i >= 0);
+  const totalPrecio = grupoCant ? Object.entries(cantOpc).reduce((a, [oid, q]) => a + precioUnitario(item, modsUnidad(unidades[0], oid)) * q, 0) : unidades.reduce((a, x) => a + precioUnitario(item, modsUnidad(x)), 0);
+  const listas = unidades.filter(completa).length;
+  const bloqueado = faltaUnidades.length > 0 || (!!grupoCant && totalCant === 0);
+
+  const agregar = () => {
+    vibrar(14);
+    if (grupoCant) { Object.entries(cantOpc).forEach(([oid, q]) => onAdd(modsUnidad(unidades[0], oid), q, unidades[0].nota.trim())); return; }
+    // Unidades con exactamente las mismas opciones y la misma nota forman UNA línea (2× Copa de 3 bolas); las distintas, líneas aparte
+    const lineas = new Map();
+    unidades.forEach((x) => {
+      const mods = modsUnidad(x), nota = x.nota.trim();
+      const k = claveLinea(item.id, mods, nota);
+      const l = lineas.get(k); if (l) l.qty += 1; else lineas.set(k, { mods, nota, qty: 1 });
+    });
+    [...lineas.values()].forEach((l) => onAdd(l.mods, l.qty, l.nota));
+  };
+
+  const filaUno = (g, o) => {
+    const on = !!(u.sel[g.id] || {})[o.id];
+    return (
+      <button key={o.id} style={{ ...x.optRow, ...(on ? x.optRowSel : {}) }} onClick={() => cambiar(g, o, 1)}>
+        <span style={{ ...x.optMark, borderRadius: g.tipo === "uno" ? 10 : 6, ...(on ? x.optMarkSel : {}) }}>{on && <Check size={12} strokeWidth={3} />}</span>
+        <span>{o.nombre}</span>
+        {!!o.precio && <span style={x.optPrice}>{masMenos(o.precio)}</span>}
+      </button>
+    );
+  };
+  const filaContador = (g, o) => {
+    const n = (u.sel[g.id] || {})[o.id] || 0;
+    const lleno = g.max > 0 && total(u, g) >= g.max;
+    return (
+      <div key={o.id} style={{ ...x.optRow, ...(n > 0 ? x.optRowSel : {}), justifyContent: "space-between", cursor: "default" }}>
+        <span style={{ display: "flex", flexDirection: "column" }}>
+          <span style={{ fontWeight: 600 }}>{o.nombre}</span>
+          {!!o.precio && <span style={x.optPrice}>{masMenos(o.precio)}</span>}
+        </span>
+        <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <button style={{ ...x.stepBtn, opacity: n > 0 ? 1 : 0.35 }} disabled={n === 0} onClick={() => cambiar(g, o, -1)} aria-label={`Menos ${o.nombre}`}><Minus size={15} /></button>
+          <span style={{ ...x.stepVal, minWidth: 22, textAlign: "center" }}>{n}</span>
+          <button style={{ ...x.stepBtn, ...x.stepBtnPlus, opacity: lleno ? 0.35 : 1 }} disabled={lleno} onClick={() => cambiar(g, o, 1)} aria-label={`Más ${o.nombre}`}><Plus size={15} /></button>
+        </span>
+      </div>
+    );
+  };
 
   return (
     <Hoja onCerrar={onClose} ancho={560} gap={12}>
@@ -202,6 +280,22 @@ export function ModalOpciones({ item, onClose, onAdd }) {
           </div>
           <button className="toque44" style={x.btnIcon} onClick={cerrarHoja} aria-label="Cerrar"><X size={16} /></button>
         </div>
+
+        {!grupoCant && qty > 1 && (
+          <>
+            <div className="un-tabs" role="tablist" aria-label="Unidades del pedido">
+              {unidades.map((un, i) => (
+                <button key={i} type="button" role="tab" aria-selected={i === activa} className={"un-tab" + (completa(un) ? " ok" : "")} onClick={() => { vibrar(6); setActiva(i); }}>
+                  <span className="un-nombre">{etiqueta(i)}</span>{completa(un) && <Check size={13} strokeWidth={3} aria-label="completa" />}
+                </button>
+              ))}
+            </div>
+            <div className="un-meta">
+              <span>{listas} de {qty} {listas === 1 ? "completa" : "completas"}</span>
+              {Object.values(u.sel).some((v) => Object.keys(v).length > 0) && <button type="button" className="un-copiar" onClick={copiarATodas}>Copiar a todas</button>}
+            </div>
+          </>
+        )}
 
         {grupos.map((g) => (grupoCant && g.id === grupoCant.id) ? (
           <div key={g.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -228,46 +322,37 @@ export function ModalOpciones({ item, onClose, onAdd }) {
             <div style={x.groupTitle}>
               <span style={x.groupName}>{g.nombre}</span>
               <span style={x.groupHint}>
-                {g.requerido ? "Obligatorio" : "Opcional"}{g.tipo === "varios" ? (g.max ? ` · hasta ${g.max}` : " · varias") : ""}
+                {g.tipo === "varios" && !g.quita && g.max > 0
+                  ? <b style={{ color: total(u, g) === g.max ? "var(--c-5b7553-t)" : "inherit" }}>{total(u, g)} / {g.max}</b>
+                  : <>{g.requerido ? "Obligatorio" : "Opcional"}{g.tipo === "varios" ? (g.max ? ` · hasta ${g.max}` : " · varias") : ""}</>}
+                {g.tipo === "varios" && !g.quita && g.max > 0 && g.requerido ? " · obligatorio" : ""}
               </span>
             </div>
-            {(g.opciones || []).map((o) => {
-              const on = (sel[g.id] || []).includes(o.id);
-              return (
-                <button key={o.id} style={{ ...x.optRow, ...(on ? x.optRowSel : {}) }} onClick={() => toggle(g, o)}>
-                  <span style={{ ...x.optMark, borderRadius: g.tipo === "uno" ? 10 : 6, ...(on ? x.optMarkSel : {}) }}>{on && <Check size={12} strokeWidth={3} />}</span>
-                  <span>{o.nombre}</span>
-                  {!!o.precio && <span style={x.optPrice}>{masMenos(o.precio)}</span>}
-                </button>
-              );
-            })}
+            {(g.opciones || []).map((o) => (g.tipo === "varios" && !g.quita ? filaContador(g, o) : filaUno(g, o)))}
           </div>
         ))}
 
-        <input style={x.input} placeholder="Nota para cocina (opcional)" value={nota} onChange={(e) => setNota(e.target.value)} />
+        <input style={x.input} placeholder={qty > 1 && !grupoCant ? `Nota para ${etiqueta(activa)} (opcional)` : "Nota para cocina (opcional)"} value={u.nota} onChange={(e) => { const v = e.target.value; setUnidades((prev) => prev.map((z, i) => (i === activa ? { ...z, nota: v } : z))); }} />
 
         <div style={{ ...x.row, justifyContent: "space-between" }}>
           {grupoCant ? (
             <div style={{ fontSize: 14, fontWeight: 600, color: K.sub }}>{totalCant} {totalCant === 1 ? "unidad" : "unidades"}</div>
-          ) : (
+          ) : unica ? <span /> : (
             <div style={x.stepper}>
-              <button aria-label="Una menos" style={x.stepBtn} onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus size={15} /></button>
+              <button aria-label="Una menos" style={x.stepBtn} onClick={() => cambiarQty(qty - 1)}><Minus size={15} /></button>
               <span style={x.stepVal}>{qty}</span>
-              <button aria-label="Una más" style={{ ...x.stepBtn, ...x.stepBtnPlus }} onClick={() => setQty((q) => Math.min(99, q + 1))}><Plus size={15} /></button>
+              <button aria-label="Una más" style={{ ...x.stepBtn, ...x.stepBtnPlus }} onClick={() => cambiarQty(qty + 1)}><Plus size={15} /></button>
             </div>
           )}
-          <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 700, color: K.ink }}>{money(grupoCant ? totalPrecio : unit * qty)}</div>
+          <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 700, color: K.ink }}>{money(totalPrecio)}</div>
         </div>
-        {faltan.length > 0 && <div style={{ fontSize: 12.5, color: K.red, fontWeight: 600 }}>Falta elegir: {faltan.map((g) => g.nombre).join(", ")}</div>}
+        {faltaUnidades.length > 0 && (
+          <div style={{ fontSize: 12.5, color: K.red, fontWeight: 600 }}>
+            {qty > 1 && !grupoCant ? `Faltan opciones en: ${faltaUnidades.map(etiqueta).join(", ")}` : `Falta elegir: ${faltanDe(unidades[0]).map((g) => g.nombre).join(", ")}`}
+          </div>
+        )}
         {grupoCant && totalCant === 0 && <div style={{ fontSize: 12.5, color: K.muted }}>Toca + en los {grupoCant.nombre.toLowerCase()}s que quieras.</div>}
-        <button
-          style={{ ...x.btnPrimary, opacity: faltan.length || (grupoCant && totalCant === 0) ? 0.45 : 1 }} disabled={faltan.length > 0 || (!!grupoCant && totalCant === 0)}
-          onClick={() => {
-            vibrar(14);
-            if (grupoCant) Object.entries(cantOpc).forEach(([oid, q]) => onAdd(modsDe(oid), q, nota.trim()));
-            else onAdd(mods, qty, nota.trim());
-          }}
-        >
+        <button style={{ ...x.btnPrimary, opacity: bloqueado ? 0.45 : 1 }} disabled={bloqueado} onClick={agregar}>
           <Plus size={16} /> Agregar al pedido
         </button>
       </>
@@ -291,11 +376,15 @@ export function ProductoConfig({ item, config, insumos, onSave, onClose }) {
   const [receta, setReceta] = useState(() => (item.receta || []).map((r) => ({ ...r, cant: String(r.cant) })));
   const [estacion, setEstacion] = useState(item.estacion || "");
 
+  const [abiertoG, setAbiertoG] = useState(null); // un solo grupo desplegado a la vez
+  const [abiertoO, setAbiertoO] = useState(null); // y una sola opción dentro de él
   const upG = (gid, patch) => setGrupos((gs) => gs.map((g) => (g.id === gid ? { ...g, ...patch } : g)));
   const upO = (gid, oid, patch) => setGrupos((gs) => gs.map((g) => (g.id === gid ? { ...g, opciones: g.opciones.map((o) => (o.id === oid ? { ...o, ...patch } : o)) } : g)));
   const addGrupo = (tpl) => {
     const base = tpl || { nombre: "", tipo: "uno", requerido: false, opciones: [] };
-    setGrupos((gs) => [...gs, { id: uid(), nombre: base.nombre, tipo: base.tipo, requerido: base.requerido, quita: !!base.quita, max: 0, opciones: base.opciones.map((n) => ({ id: uid(), nombre: n, precio: 0, costo: 0 })) }]);
+    const id = uid();
+    setGrupos((gs) => [...gs, { id, nombre: base.nombre, tipo: base.tipo, requerido: base.requerido, quita: !!base.quita, max: 0, opciones: base.opciones.map((n) => ({ id: uid(), nombre: n, precio: 0, costo: 0 })) }]);
+    setAbiertoG(id); setAbiertoO(null);
   };
 
   const guardar = () => {
@@ -312,47 +401,97 @@ export function ProductoConfig({ item, config, insumos, onSave, onClose }) {
   return (
     <div style={{ ...x.card, marginTop: 6, background: K.bg }} className="anim-in">
       {/* Opciones */}
-      <div style={x.eyebrow}>Opciones y variantes</div>
-      <div style={x.hint}>Para tamaños, término de la carne, adicionales o ingredientes que se pueden quitar. El mesero las elige al tomar el pedido y el precio se ajusta solo. Cada opción puede <b>sumar</b> (+) o <b>restar</b> (−) al precio y al costo: por ejemplo «1 bola» con − en el precio y − en el costo, o «Sin brownie» restando.</div>
-      {grupos.map((g) => (
-        <div key={g.id} style={{ ...x.card, padding: 12 }}>
-          <div style={x.row}>
-            <input style={{ ...x.input, flex: 1, fontWeight: 600 }} placeholder="Nombre del grupo (ej: Tamaño)" value={g.nombre} onChange={(e) => upG(g.id, { nombre: e.target.value })} />
-            <button className="toque44" style={x.btnDanger} onClick={() => setGrupos((gs) => gs.filter((v) => v.id !== g.id))} aria-label="Quitar grupo"><Trash2 size={14} /></button>
+      <div style={{ ...x.eyebrow, display: "flex", alignItems: "center", gap: 2 }}>Opciones y variantes
+        <InfoTip titulo="Opciones y variantes">
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div>Tamaños, término de la carne, sabores, adicionales o cosas que se pueden quitar. El mesero las elige al tomar el pedido y el precio se ajusta solo.</div>
+            <div>Cada opción puede <b>sumar</b> (+) o <b>restar</b> (−) al precio y al costo.</div>
           </div>
-          <div style={{ ...x.row, flexWrap: "wrap" }}>
-            <Segmentado ariaLabel="Cuántas se pueden elegir" radio={10} style={x.segmented}>
-              <button role="tab" aria-selected={g.tipo === "uno"} style={{ ...x.segBtn, ...(g.tipo === "uno" ? x.segBtnOn : {}) }} onClick={() => upG(g.id, { tipo: "uno" })}>Elige una</button>
-              <button role="tab" aria-selected={g.tipo === "varios"} style={{ ...x.segBtn, ...(g.tipo === "varios" ? x.segBtnOn : {}) }} onClick={() => upG(g.id, { tipo: "varios" })}>Elige varias</button>
-            </Segmentado>
-            <Interruptor checked={!!g.requerido} onChange={(v) => upG(g.id, { requerido: v })}>Obligatorio</Interruptor>
+        </InfoTip>
+      </div>
+      <div className="ios-grupo" style={{ background: "transparent" }}>
+      {grupos.length === 0 && <div className="ios-fila" style={{ color: K.muted }}>Este producto no tiene opciones todavía.</div>}
+      {grupos.map((g) => {
+        const abierto = abiertoG === g.id;
+        const resumen = [g.tipo === "uno" ? "Elige una" : "Elige varias", g.tipo === "varios" && !g.quita && g.max > 0 ? `hasta ${g.max}` : null, g.requerido ? "obligatorio" : null, `${g.opciones.length} ${g.opciones.length === 1 ? "opción" : "opciones"}`].filter(Boolean).join(" · ");
+        return (
+          <div key={g.id} style={{ borderTop: `1px solid ${K.border}` }} className="op-grupo">
+            <button type="button" className="op-cab" aria-expanded={abierto} onClick={() => { setAbiertoG(abierto ? null : g.id); setAbiertoO(null); }}>
+              <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+                <span style={{ display: "block", fontSize: 15.5, fontWeight: 600 }}>{g.nombre || "Grupo sin nombre"}</span>
+                <span style={{ display: "block", fontSize: 12.5, color: K.muted }}>{resumen}</span>
+              </span>
+              <ChevronDown size={18} style={{ color: K.muted, flex: "none", transition: "transform .3s cubic-bezier(.32,.72,0,1)", transform: abierto ? "rotate(180deg)" : "none" }} />
+            </button>
+            {abierto && (
+              <div className="anim-in" style={{ padding: "2px 12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={x.row}>
+                  <input style={{ ...x.input, flex: 1, fontWeight: 600 }} placeholder="Nombre del grupo (ej: Tamaño)" value={g.nombre} onChange={(e) => upG(g.id, { nombre: e.target.value })} />
+                  <button className="toque44" style={x.btnDanger} onClick={() => { setGrupos((gs) => gs.filter((v) => v.id !== g.id)); setAbiertoG(null); }} aria-label="Quitar grupo"><Trash2 size={14} /></button>
+                </div>
+                <Segmentado ariaLabel="Cuántas se pueden elegir" radio={10} style={x.segmented}>
+                  <button role="tab" aria-selected={g.tipo === "uno"} style={{ ...x.segBtn, ...(g.tipo === "uno" ? x.segBtnOn : {}) }} onClick={() => upG(g.id, { tipo: "uno" })}>Elige una</button>
+                  <button role="tab" aria-selected={g.tipo === "varios"} style={{ ...x.segBtn, ...(g.tipo === "varios" ? x.segBtnOn : {}) }} onClick={() => upG(g.id, { tipo: "varios" })}>Elige varias</button>
+                </Segmentado>
+                {g.tipo === "varios" && !g.quita && (
+                  <div style={{ ...x.row, justifyContent: "space-between" }}>
+                    <span style={{ ...x.label, display: "inline-flex", alignItems: "center", gap: 2 }}>Límite de opciones
+                      <InfoTip titulo="Límite de opciones">Cuántas opciones (o bolas) se pueden elegir en total por unidad. Ej.: una copa de 3 bolas deja repartir 3 entre los sabores y no deja pasarse. «Sin límite» permite todas las que quiera el cliente.</InfoTip>
+                    </span>
+                    <div style={x.stepper}>
+                      <button type="button" style={x.stepBtn} disabled={!(g.max > 0)} aria-label="Bajar el límite" onClick={() => upG(g.id, { max: Math.max(0, (g.max || 0) - 1) })}><Minus size={15} /></button>
+                      <span style={{ ...x.stepVal, minWidth: 78, textAlign: "center" }}>{g.max > 0 ? g.max : "Sin límite"}</span>
+                      <button type="button" style={{ ...x.stepBtn, ...x.stepBtnPlus }} aria-label="Subir el límite" onClick={() => upG(g.id, { max: Math.min(30, (g.max || 0) + 1) })}><Plus size={15} /></button>
+                    </div>
+                  </div>
+                )}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+                  <Interruptor checked={!!g.requerido} onChange={(v) => upG(g.id, { requerido: v })}>Selección obligatoria</Interruptor>
+                  <InfoTip titulo="Selección obligatoria">Si está activada, el pedido no se puede agregar hasta completar este grupo. Con límite hay que llegar al límite (3 bolas = 3 bolas); sin límite basta con elegir una.</InfoTip>
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+                  <Interruptor checked={!!g.quita} onChange={(v) => setGrupos((gs) => gs.map((q) => (q.id !== g.id ? q : { ...q, quita: v, opciones: q.opciones.map((o) => ({ ...o, precio: (v ? -1 : 1) * Math.abs(num(o.precio)), costo: (v ? -1 : 1) * Math.abs(num(o.costo)) })) })))}>Estas opciones quitan algo</Interruptor>
+                  <InfoTip titulo="Opciones que quitan">Restan al precio y al costo, por ejemplo «Sin queso» o «Una bola» en vez de tres.</InfoTip>
+                </span>
+
+                <div className="ios-grupo">
+                  {g.opciones.length === 0 && <div className="ios-fila" style={{ color: K.muted }}>Sin opciones todavía.</div>}
+                  {g.opciones.map((o) => {
+                    const oAbierta = abiertoO === o.id;
+                    return (
+                      <div key={o.id} style={{ borderTop: `1px solid ${K.border}` }} className="op-opcion">
+                        <button type="button" className="op-cab op-cab--op" aria-expanded={oAbierta} onClick={() => setAbiertoO(oAbierta ? null : o.id)}>
+                          <span style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: 14.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.nombre || "Opción sin nombre"}</span>
+                          {!!num(o.precio) && <span style={{ fontSize: 12.5, color: K.sub, fontVariantNumeric: "tabular-nums" }}>{masMenos(num(o.precio))}</span>}
+                          <ChevronDown size={16} style={{ color: K.muted, flex: "none", transition: "transform .3s cubic-bezier(.32,.72,0,1)", transform: oAbierta ? "rotate(180deg)" : "none" }} />
+                        </button>
+                        {oAbierta && (
+                          <div className="anim-in" style={{ padding: "2px 12px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+                            <div style={x.row}>
+                              <input autoFocus={!o.nombre} style={{ ...x.input, flex: 1 }} placeholder="Opción (ej: Una bola)" value={o.nombre} onChange={(e) => upO(g.id, o.id, { nombre: e.target.value })} />
+                              <button className="toque44" style={x.btnDanger} onClick={() => { setGrupos((gs) => gs.map((v) => (v.id === g.id ? { ...v, opciones: v.opciones.filter((q) => q.id !== o.id) } : v))); setAbiertoO(null); }} aria-label="Quitar opción"><X size={14} /></button>
+                            </div>
+                            <div style={x.row}>
+                              <span style={{ ...x.hint, width: 52 }}>Precio</span>
+                              <CampoSigno key={`p${g.quita}`} ariaLabel="Precio" restaPorDefecto={!!g.quita} placeholder="0" value={o.precio || ""} onChange={(v) => upO(g.id, o.id, { precio: v })} />
+                            </div>
+                            <div style={x.row}>
+                              <span style={{ ...x.hint, width: 52 }}>Costo</span>
+                              <CampoSigno key={`c${g.quita}`} ariaLabel="Costo" restaPorDefecto={!!g.quita} placeholder="0" value={o.costo || ""} onChange={(v) => upO(g.id, o.id, { costo: v })} />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <button style={x.btnSmall} onClick={() => { const id = uid(); setGrupos((gs) => gs.map((v) => (v.id === g.id ? { ...v, opciones: [...v.opciones, { id, nombre: "", precio: 0, costo: 0 }] } : v))); setAbiertoO(id); }}><Plus size={13} /> Agregar opción</button>
+              </div>
+            )}
           </div>
-          <Interruptor checked={!!g.quita} onChange={(v) => setGrupos((gs) => gs.map((q) => (q.id !== g.id ? q : { ...q, quita: v, opciones: q.opciones.map((o) => ({ ...o, precio: (v ? -1 : 1) * Math.abs(num(o.precio)), costo: (v ? -1 : 1) * Math.abs(num(o.costo)) })) })))}>Estas opciones quitan algo (restan precio y costo)</Interruptor>
-          {g.tipo === "varios" && (
-            <div style={x.row}>
-              <span style={x.label}>Máximo a elegir (0 = sin límite)</span>
-              <input style={{ ...x.input, width: 70 }} type="text" inputMode="numeric" value={g.max || ""} placeholder="0" onChange={(e) => upG(g.id, { max: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
-            </div>
-          )}
-          {g.opciones.map((o) => (
-            <div key={o.id} style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 8, borderBottom: `1px solid ${K.border}` }}>
-              <div style={x.row}>
-                <input style={{ ...x.input, flex: 1 }} placeholder="Opción (ej: Una bola)" value={o.nombre} onChange={(e) => upO(g.id, o.id, { nombre: e.target.value })} />
-                <button className="toque44" style={x.btnDanger} onClick={() => setGrupos((gs) => gs.map((v) => (v.id === g.id ? { ...v, opciones: v.opciones.filter((q) => q.id !== o.id) } : v)))} aria-label="Quitar opción"><X size={14} /></button>
-              </div>
-              <div style={x.row}>
-                <span style={{ ...x.hint, width: 52 }}>Precio</span>
-                <CampoSigno key={`p${g.quita}`} ariaLabel="Precio" restaPorDefecto={!!g.quita} placeholder="0" value={o.precio || ""} onChange={(v) => upO(g.id, o.id, { precio: v })} />
-              </div>
-              <div style={x.row}>
-                <span style={{ ...x.hint, width: 52 }}>Costo</span>
-                <CampoSigno key={`c${g.quita}`} ariaLabel="Costo" restaPorDefecto={!!g.quita} placeholder="0" value={o.costo || ""} onChange={(v) => upO(g.id, o.id, { costo: v })} />
-              </div>
-            </div>
-          ))}
-          <button style={x.btnSmall} onClick={() => setGrupos((gs) => gs.map((v) => (v.id === g.id ? { ...v, opciones: [...v.opciones, { id: uid(), nombre: "", precio: 0, costo: 0 }] } : v)))}><Plus size={13} /> Agregar opción</button>
-        </div>
-      ))}
+        );
+      })}
+      </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         <button style={x.btnSmall} onClick={() => addGrupo(null)}><Plus size={13} /> Nuevo grupo</button>
         {Object.entries(PLANTILLAS).map(([k, t]) => (
