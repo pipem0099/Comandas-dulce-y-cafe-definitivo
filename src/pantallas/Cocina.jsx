@@ -4,7 +4,7 @@ import {
   Check, Flame, Clock, Volume2, VolumeX, Maximize2, Minimize2, Undo2, BellRing,
 } from "lucide-react";
 import { vibrar } from "../theme.js";
-import { getEstaciones, estacionDeLinea, itemNombre } from "../logica.js";
+import { getEstaciones, estacionDeLinea, itemNombre, modsTexto } from "../logica.js";
 import { mostrarNotificacionSistema, playBeep, leerSonido } from "../avisos.js";
 import { HojaSonido } from "../componentes/HojaSonido.jsx";
 import { AvisoActivarNotificaciones, Segmentado } from "../componentes/Comunes.jsx";
@@ -391,19 +391,22 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
                         {it.name}
                         {multi && est === "todas" && <span style={styles.ticketEstTag}>{nombreEstacion(it)}</span>}
                         {traspaso(it) && <span style={{ ...styles.ticketEstTag, color: "var(--info-solid, #2f6690)" }}>{traspaso(it)}</span>}
+                        {/* Avance (0/2) y deshacer van DEBAJO del nombre: así nada se pisa aunque la tarjeta sea angosta */}
+                        {o.estado !== "pendiente" && (it.qty > 1 || l > itemServidos(o, it)) && (
+                          <span style={styles.itemKdsMeta}>
+                            {it.qty > 1 && <span style={styles.itemKdsCount}>{l}/{it.qty} listos</span>}
+                            {l > itemServidos(o, it) && <BotonAsync cargando="" className="toque44" style={styles.itemKdsUndo} onClick={() => itemDeshacer(o.id, idx)} title="Deshacer el último listo" aria-label="Deshacer el último listo">−</BotonAsync>}
+                          </span>
+                        )}
                       </span>
                       <span style={styles.itemKdsActions}>
                         {/* Despachar producto por producto solo tiene sentido ya en preparación */}
-                        {o.estado !== "pendiente" && it.qty > 1 && <span style={styles.itemKdsCount}>{l}/{it.qty}</span>}
-                        {o.estado !== "pendiente" && l > itemServidos(o, it) && (
-                          <BotonAsync cargando="" className="toque44" style={styles.itemKdsUndo} onClick={() => itemDeshacer(o.id, idx)} title="Deshacer">−</BotonAsync>
-                        )}
                         {o.estado !== "pendiente" && !completo && (
                           <BotonAsync cargando="" style={styles.itemKdsBtn} onClick={() => itemListo(o.id, idx)}><Check size={12} /> Listo</BotonAsync>
                         )}
                       </span>
                     </div>
-                    {it.mods && it.mods.length > 0 && <div style={styles.ticketItemMods}>{it.mods.map((m) => m.n).join(" · ")}</div>}
+                    {it.mods && it.mods.length > 0 && <div style={styles.ticketItemMods}>{modsTexto(it.mods, " · ")}</div>}
                     {it.nota && <div style={styles.ticketItemNote}>↳ {it.nota}</div>}
                     {it.cambioDe && <div style={styles.ticketItemNote}>↳ cambió de producto (antes: {it.cambioDe})</div>}
                   </div>

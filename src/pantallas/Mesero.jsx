@@ -255,7 +255,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   useEffect(() => { if (volverAMesas) salirMesaRef.current(); }, [volverAMesas]);
 
   const agregarConOpciones = (item, mods, qty, nota) => {
-    const key = claveLinea(item.id, mods);
+    const key = claveLinea(item.id, mods, nota);
     setDraft((prev) => {
       const cur = prev[key];
       return { ...prev, [key]: { baseId: item.id, mods, qty: (cur ? cur.qty : 0) + qty, nota: nota || (cur ? cur.nota : "") } };
@@ -402,7 +402,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   const imprimirAjustePedido = (pedido, ajuste) => { if (ajuste && imprimeAlEnviar(impresora.config())) imprimirConAviso(() => servicioComandas.imprimirAjuste(pedido, ajuste, { ...contextoComanda(pedido, orders), ajuste }), "No se pudo imprimir el ajuste"); };
   const reimprimirComanda = (pedido) => imprimirConAviso(() => servicioComandas.reimprimir(pedido, contextoComanda(pedido, orders)), "No se pudo reimprimir la comanda");
 
-  const construirItem = (m, mods = [], qty, nota = "", heredar = null) => ({ id: claveLinea(m.id, mods), baseId: m.id, name: m.name, price: precioUnitario(m, mods), cost: costoUnitario(m, mods), qty, nota, mods, ...destinoDeLinea(m, claveLinea(m.id, mods), selectedMesa, heredar) });
+  const construirItem = (m, mods = [], qty, nota = "", heredar = null) => ({ id: claveLinea(m.id, mods, nota), baseId: m.id, name: m.name, price: precioUnitario(m, mods), cost: costoUnitario(m, mods), qty, nota, mods, ...destinoDeLinea(m, claveLinea(m.id, mods), selectedMesa, heredar) });
 
   // Acciones rápidas sobre UN producto de un pedido: quitar 1, quitar el producto o cambiarlo por otro.
   // Lo ya servido nunca se toca. Queda un aviso con "Deshacer" por si fue un toque equivocado.
@@ -616,7 +616,7 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
             onGuardar={setDestino} onCerrar={() => setVerDestino(false)}
           />
         )}
-        {modalItem && <ModalOpciones item={modalItem} onClose={() => { setModalItem(null); setCambioOpc(null); }} onAdd={(mods, qty, nota) => {
+        {modalItem && <ModalOpciones unica={!!cambioOpc} item={modalItem} onClose={() => { setModalItem(null); setCambioOpc(null); }} onAdd={(mods, qty, nota) => {
           if (cambioOpc) {
             const ord = orders.find((x) => x.id === cambioOpc.orderId);
             const m = modalItem; setModalItem(null); setCambioOpc(null);

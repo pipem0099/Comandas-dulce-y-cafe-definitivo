@@ -10,7 +10,7 @@ import { avisar } from "../avisos.jsx";
 import { mostrarComprobante } from "../comprobante.jsx";
 import { registrarAuditoria, actualizarCuenta } from "../firebase.js";
 import { parcharCuenta, avisarFalloGuardado } from "../cuentasOps.js";
-import { aplicarPagos, deshacerPagos, deshacerCancelacionDe } from "../cobros.js";
+import { aplicarPagos, deshacerPagos, deshacerCancelacionDe, pedidosPorCerrarAlCobrar } from "../cobros.js";
 import { MODOS_PROPINA, MODO_PROPINA_META, propinaPersona, resumenPropina, personasPorProducto, limitarPagadores } from "../propinaSplit.js";
 import { clienteValido } from "../deudas.js";
 import { registrarPendiente } from "../deudasOps.js";
@@ -179,7 +179,7 @@ export function MesaCuentaCard({ cuentas = [], menu = [], cuenta, orders, saveCu
       if (completo) {
         // La mesa ya se pagó por completo — si quedó algo sin marcar "listo" o "servido" en Cocina/Mesero, lo cerramos ahora
         // como servido (si ya se pagó es porque ya se consumió). Si no, se queda como un pedido fantasma activo para siempre.
-        const sinCerrar = cuentaOrders(orders, cuenta.id).filter((o) => o.estado === "pendiente" || o.estado === "preparando" || o.estado === "listo");
+        const sinCerrar = pedidosPorCerrarAlCobrar(cuenta, cuentaOrders(orders, cuenta.id));
         if (sinCerrar.length > 0) {
           ordenesAntes = sinCerrar;
           const patch = {};
@@ -251,7 +251,7 @@ export function MesaCuentaCard({ cuentas = [], menu = [], cuenta, orders, saveCu
       });
       if (r.ok) {
         // Igual que al cobrar por completo: lo que quedó sin marcar "servido" en Cocina/Mesero se cierra, para que no quede un pedido fantasma.
-        const sinCerrar = cuentaOrders(orders, cuenta.id).filter((o) => o.estado === "pendiente" || o.estado === "preparando" || o.estado === "listo");
+        const sinCerrar = pedidosPorCerrarAlCobrar(cuenta, cuentaOrders(orders, cuenta.id));
         if (sinCerrar.length > 0) {
           const patch = {};
           sinCerrar.forEach((o) => { patch[o.id] = conProgreso(o, o.items.map((it) => ({ ...it, listos: it.qty, servidos: it.qty }))); });

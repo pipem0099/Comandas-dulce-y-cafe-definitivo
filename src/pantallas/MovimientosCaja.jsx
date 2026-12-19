@@ -34,8 +34,8 @@ const x = {
   segOn: { background: K.surface, color: K.ink, boxShadow: "0 1px 3px rgba(0,0,0,.18)" },
   etiqueta: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5, letterSpacing: 1.3, color: "#9BA4B0", fontWeight: 700 },
   chips: { display: "flex", flexWrap: "wrap", gap: 6 },
-  chip: { padding: "8px 12px", borderRadius: 18, border: `1px solid ${K.border}`, background: K.surface, color: K.sub, fontSize: 12.5, fontWeight: 600, cursor: "pointer" },
-  chipOn: { background: K.inkBg, color: K.cream, border: `1px solid ${K.inkBg}` },
+  chip: { padding: "8px 14px", minHeight: 44, borderRadius: 22, border: `1px solid ${K.border}`, background: K.surface, color: K.sub, fontSize: 12.5, fontWeight: 600, cursor: "pointer" },
+  chipOn: { background: "var(--chip-on-bg)", color: "var(--chip-on-fg)", border: "1px solid var(--chip-on-line)" },
   input: { width: "100%", boxSizing: "border-box", padding: "12px 13px", borderRadius: 10, border: `1px solid ${K.border}`, fontSize: 14, fontFamily: "var(--font-body)", color: K.ink, background: K.surface },
   error: { fontSize: 12.5, color: K.rojo, fontWeight: 600 },
   boton: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "14px", border: "none", borderRadius: 11, color: K.cream, fontSize: 14.5, fontWeight: 700, cursor: "pointer", width: "100%" },
@@ -143,6 +143,9 @@ const TIPOS_MOV = [
   { id: "ajuste", label: "Ajuste", icon: SlidersHorizontal, color: "#3b82f6", cats: ["Ajuste de caja"], ayuda: "Corrige el efectivo cuando hay un error. Indica si SOBRA o FALTA dinero en el cajón." },
 ];
 
+/** Qué significa cada tipo (va en el ⓘ del título, no ocupa la pantalla). */
+export const AYUDA_MOVIMIENTOS = TIPOS_MOV.map((t) => ({ nombre: t.label, texto: t.ayuda }));
+
 export function RegistrarMovimiento({ onGuardar }) {
   const [tipoId, setTipoId] = useState("ingreso");
   const def = TIPOS_MOV.find((t) => t.id === tipoId);
@@ -176,7 +179,6 @@ export function RegistrarMovimiento({ onGuardar }) {
           );
         })}
       </div>
-      <div style={{ fontSize: 12.5, color: K.sub, lineHeight: 1.45 }}>{def.ayuda}</div>
       {tipoId === "ajuste" && (
         <Segmentado ariaLabel="Sobra o falta" radio={10} style={x.seg}>
           <button role="tab" aria-selected={signo === "sobra"} style={{ ...x.segBtn, ...(signo === "sobra" ? x.segOn : {}) }} onClick={() => setSigno("sobra")}>Sobra dinero (+)</button>

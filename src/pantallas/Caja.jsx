@@ -43,7 +43,7 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
   const cajas = getCajas(config);
   const variasCajas = hayVariasCajas(config);
   const cajaActual = variasCajas ? (cajas.find((c) => c.id === cajaElegida) || (turnoAbierto && cajas.find((c) => c.id === (turnoAbierto.cajaId || CAJA_BASE))) || cajas[0]) : null;
-  const [tab, setTab] = useState("turno"); // Resumen es siempre la primera pestaña
+  const [tab, setTab] = useState("mesas"); // se abre en «Cobrar mesas»: es lo que se usa todo el día
   const [expandedId, setExpandedId] = useState(null);
   const [cabCompacta, setCabCompacta] = useState(false);   // escritorio: al bajar, el título se recoge; el selector de caja y el estado siguen a la vista
   const ancha = useDispositivo() !== "movil";   // tablet / escritorio: tarjetas en rejilla y cobro en hoja de dos columnas
@@ -65,7 +65,7 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
   // Alt + 1…5 cambian de pestaña (solo las que esta persona puede ver)
   useEffect(() => {
     if (bloqueado) return undefined;
-    const orden = ["turno", "mesas", "pendientes", ...(esAdmin ? ["historial", "inventario"] : [])];
+    const orden = ["mesas", "turno", "pendientes", ...(esAdmin ? ["historial", "inventario"] : [])];
     const onKey = (e) => {
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
       const m = /^Digit([1-9])$/.exec(e.code || "");
@@ -142,8 +142,8 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
 
       {!bloqueado && (
         <FilaTabs className="no-imprimir ancho" style={styles.cajaTabSwitch}>
-          <button style={{ ...styles.cajaTabBtn, ...(tabActual === "turno" ? styles.cajaTabBtnActive : {}) }} aria-current={tabActual === "turno" ? "true" : undefined} onClick={() => setTab("turno")}>Resumen</button>
           <button style={{ ...styles.cajaTabBtn, ...(tabActual === "mesas" ? styles.cajaTabBtnActive : {}) }} aria-current={tabActual === "mesas" ? "true" : undefined} onClick={() => setTab("mesas")}>Cobrar mesas {abiertas.length > 0 ? `(${abiertas.length})` : ""}</button>
+          <button style={{ ...styles.cajaTabBtn, ...(tabActual === "turno" ? styles.cajaTabBtnActive : {}) }} aria-current={tabActual === "turno" ? "true" : undefined} onClick={() => setTab("turno")}>Resumen</button>
           <button style={{ ...styles.cajaTabBtn, ...(tabActual === "pendientes" ? styles.cajaTabBtnActive : {}) }} aria-current={tabActual === "pendientes" ? "true" : undefined} onClick={() => setTab("pendientes")}>
             Pendientes{deudas.length > 0 && <span style={{ marginLeft: 6, color: hayDeudaVieja ? "var(--c-c1442d-t)" : "inherit", fontWeight: hayDeudaVieja ? 800 : "inherit" }}>{hayDeudaVieja ? `● ${deudas.length}` : `· ${deudas.length}`}</span>}
           </button>
@@ -156,7 +156,7 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
         </FilaTabs>
       )}
 
-      <Transicion clave={tabActual} indice={["turno", "mesas", "pendientes", "historial", "inventario"].indexOf(tabActual)} altura={false} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }} estiloDentro={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+      <Transicion clave={tabActual} indice={["mesas", "turno", "pendientes", "historial", "inventario"].indexOf(tabActual)} altura={false} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }} estiloDentro={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
       {tabActual === "turno" && (
         <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
         <TurnoView cajaActual={cajaActual} equipo={equipo} turnos={turnos} turnoAbierto={turnoAbierto} saveTurno={saveTurno} orders={orders} cuentas={cuentas} config={config} persistConfig={persistConfig} usuarioActual={usuarioActual} menu={menu} mesas={mesas} ordersParaHistorial={ordersParaHistorial} cuentasParaHistorial={cuentasParaHistorial} historialCompleto={historialCompleto} cargandoHistorial={cargandoHistorial} cargarHistorialCompleto={cargarHistorialCompleto} />

@@ -5,7 +5,8 @@ import { Hoja } from "../componentes/Hoja.jsx";
 import { AlertTriangle, Lock, PlayCircle, DoorClosed, RotateCcw, ChevronDown, ChevronUp, ArrowRightLeft, HandHelping, Printer } from "lucide-react";
 import { uid, money } from "../logica.js";
 import { updateRecord } from "../firebase.js";
-import { FormularioMovimiento, ListaMovimientos, RegistrarMovimiento } from "./MovimientosCaja.jsx";
+import { FormularioMovimiento, ListaMovimientos, RegistrarMovimiento, AYUDA_MOVIMIENTOS } from "./MovimientosCaja.jsx";
+import { InfoTip } from "../componentes/InfoTip.jsx";
 import { FlujoEntrega, TarjetaRelevoPendiente } from "./RelevoCaja.jsx";
 import { ResumenDia } from "./ResumenDia.jsx";
 import { HojaCierreTurno } from "./CierreTurno.jsx";
@@ -196,8 +197,14 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
             {/* Columna 1: registrar movimiento + lista */}
             <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
               <div style={t.tarjeta} id="registrar-movimiento">
-                <div style={t.tarjetaTitulo}>Registrar movimiento</div>
-                <div style={t.meta}>Dinero que entra o sale del cajón <b>fuera de las ventas</b>.</div>
+                <div style={{ ...t.tarjetaTitulo, display: "flex", alignItems: "center", gap: 2 }}>Registrar movimiento
+                  <InfoTip titulo="Registrar movimiento">
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      <div>Dinero que entra o sale del cajón <b>fuera de las ventas</b>.</div>
+                      {AYUDA_MOVIMIENTOS.map((a) => <div key={a.nombre}><b>{a.nombre}:</b> {a.texto}</div>)}
+                    </div>
+                  </InfoTip>
+                </div>
                 {!calculado ? <RegistrarMovimiento onGuardar={registrarMovimiento} /> : <div style={t.vacio}>Ya calculaste el cierre: no se pueden registrar más movimientos.</div>}
                 {errorMov && <div style={{ fontSize: 12.5, color: "var(--c-c1442d-t)", fontWeight: 600 }}>{errorMov}</div>}
               </div>
@@ -215,7 +222,7 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
                     </div>
                     <ListaMovimientos movimientos={movimientos} onAnular={calculado ? null : anularMovimiento} puedeAnular={(m) => !tramo || m.ts >= tramo.inicioTs} />
                   </div>
-                ) : <div style={t.vacio}>Todavía no hay movimientos en este turno.{!calculado && <button type="button" className="toque44" style={{ display: "inline-flex", alignItems: "center", marginTop: 8, minHeight: 36, padding: "0 14px", border: "1px solid var(--btn2-line)", background: "var(--btn2-bg)", borderRadius: 999, color: "var(--btn2-fg)", fontWeight: 600, fontSize: 13.5, cursor: "pointer" }} onClick={() => document.getElementById("registrar-movimiento")?.scrollIntoView({ behavior: "smooth", block: "center" })}>+ Registrar movimiento</button>}</div>}
+                ) : <div style={t.vacio}>Sin movimientos en este turno.</div>}
               </div>
             </div>
 
@@ -243,8 +250,14 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
               </div>
             )}
             <div style={t.tarjeta}>
-              <div style={t.tarjetaTitulo}>Entrega y cierre</div>
-          {!esAdmin && <div style={styles.closeConfirmText}>Al cerrar ves lo registrado en tarjeta y transferencia para compararlo con el datáfono y el banco. El efectivo esperado solo se muestra después de que registres lo que contaste.</div>}
+              <div style={{ ...t.tarjetaTitulo, display: "flex", alignItems: "center", gap: 2 }}>Entrega y cierre
+                <InfoTip titulo="Entrega y cierre">
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {!esAdmin && <div>Al cerrar ves lo registrado en tarjeta y transferencia para compararlo con el datáfono y el banco. El efectivo esperado solo se muestra después de que registres lo que contaste.</div>}
+                    <div>«Entregar la caja» pasa el efectivo y la responsabilidad a otra persona sin cerrar el turno. «Cerrar turno» hace el arqueo final.</div>
+                  </div>
+                </InfoTip>
+              </div>
 
           {(
             <>
@@ -262,8 +275,10 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
                   )}
                   {!esResponsable && (
                     <>
-                      <div style={styles.closeConfirmText}>La caja está a cargo de <b>{responsable.nombre}</b>. Si ya se fue y no la entregó, puedes asumirla: cuentas el efectivo y desde ese momento eres el responsable.</div>
-                      <button style={t.btnEntregar} onClick={() => setFlujoEntrega("asumir")}><HandHelping size={15} /> Asumir la caja de {responsable.nombre}</button>
+                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <button style={{ ...t.btnEntregar, flex: 1 }} onClick={() => setFlujoEntrega("asumir")}><HandHelping size={15} /> Asumir la caja de {responsable.nombre}</button>
+                        <InfoTip titulo="Asumir la caja">Si {responsable.nombre} ya se fue y no la entregó, puedes asumirla: cuentas el efectivo y desde ese momento eres el responsable.</InfoTip>
+                      </div>
                     </>
                   )}
                   {(esResponsable || esAdmin) && (
