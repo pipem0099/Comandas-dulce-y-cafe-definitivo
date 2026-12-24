@@ -281,10 +281,10 @@ export async function registrarAuditoria(evento) {
 /* ───────── Propinas ─────────
    El reparto, lo de cada persona y los «candados» de las cuentas se guardan en UNA sola escritura: o queda todo o no queda nada.
    Si alguna cuenta ya tenía candado (otro administrador la repartió un segundo antes), las reglas rechazan TODO y no se paga dos veces. */
-export async function guardarReparto({ repartoId, reparto, personas, candados }) {
+export async function guardarReparto({ repartoId, reparto, personas, candados, extra = {} }) {
   if (!conectado) return { ok: false, motivo: "sin-conexion" };
   try {
-    const cambios = { [`repartosPropinas/${repartoId}`]: sanitizeForFirebase(reparto) };
+    const cambios = { [`repartosPropinas/${repartoId}`]: sanitizeForFirebase(reparto), ...extra }; // extra: la salida del dinero, en la misma escritura
     personas.forEach((p) => { cambios[`propinasPersona/${p.uid}/${repartoId}`] = sanitizeForFirebase(p.valor); });
     candados.forEach((id) => { cambios[`propinasPagadas/${id}`] = repartoId; });
     await rastreado(() => update(ref(db), cambios));
@@ -292,11 +292,12 @@ export async function guardarReparto({ repartoId, reparto, personas, candados })
   } catch (e) { ultimoErrorEscritura = (e && e.code) || ""; console.error("No se pudo guardar el reparto de propinas:", e); return { ok: false, motivo: "rechazado" }; }
 }
 /** Anula un reparto: libera los candados (esas propinas vuelven a quedar pendientes) y lo marca como anulado donde lo ve cada persona. */
-export async function anularRepartoPropinas({ repartoId, reparto, quien }) {
+export async function anularRepartoPropinas({ repartoId, reparto, quien, extra = {} }) {
   if (!conectado) return { ok: false, motivo: "sin-conexion" };
   try {
     const ahora = Date.now();
     const cambios = {
+      ...extra,
       [`repartosPropinas/${repartoId}/anulado`]: true, [`repartosPropinas/${repartoId}/anuladoTs`]: ahora, [`repartosPropinas/${repartoId}/anuladoPor`]: quien || "",
     };
     Object.keys(reparto.cuentas || {}).forEach((id) => { cambios[`propinasPagadas/${id}`] = null; });

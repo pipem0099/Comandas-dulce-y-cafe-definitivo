@@ -70,7 +70,8 @@ export function armarReparto({ pendientes, destinatarios, modo, repartoId, ahora
   const total = pendientes.reduce((s, p) => s + p.monto, 0);
   const lineas = dividirPropina(total, quienes);
   const cuentas = {}; pendientes.forEach((p) => { cuentas[p.id] = true; });
-  const reparto = { id: repartoId, ts: ahora, uid: usuario.uid, nombre: usuario.nombre || "", desde, hasta, periodo: periodo || "", modo: modo === "uno" ? "uno" : "varios", total, nCuentas: pendientes.length, lineas, cuentas };
+  // «hasta» llega como Infinity en «hoy», «7 días» y «30 días»: no se puede guardar, así que se cierra en el momento del reparto
+  const reparto = { id: repartoId, ts: ahora, uid: usuario.uid, nombre: usuario.nombre || "", desde, hasta: Number.isFinite(hasta) ? hasta : ahora, periodo: periodo || "", modo: modo === "uno" ? "uno" : "varios", total, nCuentas: pendientes.length, lineas, cuentas };
   const personas = lineas.map((l) => ({ uid: l.uid, valor: { ts: ahora, monto: l.monto, nombre: l.nombre, periodo: periodo || "", por: usuario.nombre || "", repartoId } }));
   return { reparto, personas, candados: Object.keys(cuentas) };
 }
