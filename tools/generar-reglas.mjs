@@ -80,6 +80,31 @@ const escrituraPerfil = String(anteriores.perfiles.$uid[".write"]);
 if (!escrituraPerfil.startsWith(PRIMER_INGRESO_ANTES)) throw new Error("reglas-anteriores.json cambió: revisa la regla de primer ingreso.");
 const ESCRIBIR_PERFIL = (PRIMER_INGRESO + escrituraPerfil.slice(PRIMER_INGRESO_ANTES.length)).replaceAll("auth != null && root.child('perfiles')", `auth != null${VERIFICADO} && root.child('perfiles')`);
 
+// Un asiento del libro (debe coincidir con src/finanzas/libro.js)
+const N = (k) => `newData.child('${k}')`;
+const ES = (k, v) => `${N(k)}.val() === '${v}'`;
+const LUGAR = (k) => `(!${N(k)}.exists() || ${["caja", "boveda", "banco", "datafono"].map((v) => ES(k, v)).join(" || ")})`;
+const ORIGINAL = "root.child('finanzas').child('libro').child(newData.child('corrige').val())";
+const ASIENTO = [
+  "newData.hasChildren(['id', 'ts', 'tipo', 'monto', 'uid', 'por'])", `${N("id")}.val() === $id`, `${N("uid")}.val() === auth.uid`,
+  `${N("por")}.val() === ${PER}.child('nombre').val()`,
+  `${N("monto")}.isNumber()`, `${N("monto")}.val() > 0`, `${N("monto")}.val() % 1 === 0`,
+  `${N("ts")}.isNumber()`, `${N("ts")}.val() <= now + 60000`, `${N("ts")}.val() > now - 600000`,
+  LUGAR("desde"), LUGAR("hacia"), `(!${N("nota")}.exists() || (${N("nota")}.isString() && ${N("nota")}.val().length <= 300))`,
+  `((${ES("tipo", "cierre_boveda")} && ${ES("desde", "caja")} && ${ES("hacia", "boveda")} && ${N("turnoId")}.isString() && $id === 'cierre-' + ${N("turnoId")}.val())`
+  + ` || (${rol("admin")} && ${ES("tipo", "saldo_inicial")} && !${N("desde")}.exists() && ${N("hacia")}.exists()`
+  + ` && ((${ES("hacia", "caja")} && ${N("cajaId")}.isString() && $id === 'inicial-caja-' + ${N("cajaId")}.val()) || (${N("hacia")}.val() !== 'caja' && $id === 'inicial-' + ${N("hacia")}.val())))`
+  + ` || (${rol("admin")} && ${ES("tipo", "ajuste")} && ${ES("bolsillo", "ganancia")} && ${N("nota")}.exists()`
+  + ` && (((${ES("hacia", "boveda")} || ${ES("hacia", "banco")}) && !${N("desde")}.exists()) || ((${ES("desde", "boveda")} || ${ES("desde", "banco")}) && !${N("hacia")}.exists())))`
+  + ` || (${rol("admin")} && ${N("nota")}.exists() && (((${ES("desde", "boveda")} || ${ES("desde", "banco")}) && !${N("hacia")}.exists()`
+  + ` && ((${ES("tipo", "gasto")} && (${ES("bolsillo", "insumos")} || ${ES("bolsillo", "operativo")})) || (${ES("tipo", "retiro_dueno")} && ${ES("bolsillo", "ganancia")})))`
+  + ` || (${ES("tipo", "aporte")} && ${ES("bolsillo", "ganancia")} && (${ES("hacia", "boveda")} || ${ES("hacia", "banco")}) && !${N("desde")}.exists())))`
+  + ` || (${rol("admin")} && ${ES("tipo", "consignacion")} && ${ES("hacia", "banco")} && !${N("desde")}.exists())`
+  + ` || (${rol("admin")} && ${ES("tipo", "propinas")} && ${ES("bolsillo", "propinas")} && ${ES("desde", "boveda")} && !${N("hacia")}.exists() && $id.beginsWith('prop-'))`
+  + ` || (${rol("admin")} && ${ES("tipo", "reverso")} && ${N("corrige")}.isString() && $id === 'rev-' + ${N("corrige")}.val() && ${ORIGINAL}.exists()`
+  + ` && ${ORIGINAL}.child('tipo').val() !== 'reverso' && ${N("monto")}.val() === ${ORIGINAL}.child('monto').val() && ${N("desde")}.val() === ${ORIGINAL}.child('hacia').val() && ${N("hacia")}.val() === ${ORIGINAL}.child('desde').val() && ${N("nota")}.exists()))`,
+].join(" && ");
+
 const reglas = {
   rules: {
     sistema: {
@@ -163,6 +188,25 @@ const reglas = {
         nota: { ".validate": "newData.isString() && newData.val().length <= 300" },
       },
     },
+    // Libro de la bóveda y los bancos: SOLO SE AGREGA. Sin ".write" en los niveles de arriba, nadie (ni el
+    // administrador) puede editar ni borrar un asiento desde la app: los errores se corrigen con un reverso.
+    finanzas: {
+      // constancia de que una transferencia llegó: solo se agrega
+      verificaciones: {
+        ".read": COBRA,
+        $pago: {
+          ".write": `${COBRA} && !data.exists() && newData.hasChildren(['id', 'ts', 'uid', 'por', 'monto']) && newData.child('id').val() === $pago && newData.child('uid').val() === auth.uid && newData.child('por').val() === ${PER}.child('nombre').val()`,
+        },
+      },
+      libro: {
+        ".read": ADMIN,
+        $id: {
+          // quien cierra puede saber si ese cierre ya se guardó, sin ver los saldos
+          ".read": `${COBRA} && (!data.exists() || data.child('tipo').val() === 'cierre_boveda')`,
+          ".write": `${COBRA} && !data.exists() && ${ASIENTO}`,
+        },
+      },
+    },
     turnos: {
       ".read": ACTIVO,
       ".write": ADMIN,
@@ -170,6 +214,9 @@ const reglas = {
       $id: {
         // el cajero abre, hace relevos y cierra; un turno ya CERRADO solo lo corrige un administrador
         ".write": `${COBRA} && newData.exists() && (!data.exists() || data.child('estado').val() !== 'cerrado')`,
+        movimientos: {
+          $mov: Object.fromEntries(["ts", "tipo", "categoria", "monto", "nota", "por"].map((c) => [c, { ".validate": "!data.exists() || newData.val() === data.val()" }])),
+        },
       },
     },
     inventario: {

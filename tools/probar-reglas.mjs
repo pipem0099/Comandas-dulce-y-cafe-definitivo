@@ -57,7 +57,7 @@ function evaluar(expr, { raiz, datos, nuevos, auth, vars }) {
   const nombres = Object.keys(vars);
   const clave = expr + "|" + nombres.join(",");
   if (!compiladas.has(clave)) {
-    const codigo = expr.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, "__v_$1");
+    const codigo = expr.replace(/\.beginsWith\(/g, ".startsWith(").replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, "__v_$1");
     compiladas.set(clave, new Function("root", "data", "newData", "auth", "now", ...nombres.map((n) => "__v_" + n), `return (${codigo});`));
   }
   try { return !!compiladas.get(clave)(new Snap(raiz), new Snap(datos), new Snap(nuevos), auth, Date.now(), ...nombres.map((n) => vars[n])); }
@@ -189,6 +189,52 @@ const pagoEf = { metodoPago: "efectivo", monto: 9000 };
 const hace = (min) => Date.now() - min * 60000;
 const cobrada = (min, extra = {}) => cuentaAbierta({ id: "c7", estado: "pagada", pagadaTs: hace(min), pagos: [{ id: "p1", ts: hace(min), metodoPago: "efectivo", monto: 9000 }], ...extra });
 const once = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, ts: hace(60), metodoPago: "efectivo", monto: 100 }));
+/* — Libro de la bóveda y movimientos del turno — */
+const asiento = (uid, por, extra) => ({ ts: Date.now(), monto: 270000, uid, por, ...extra });
+const cierre = asiento("cajero", "Caja", { id: "cierre-t2", tipo: "cierre_boveda", desde: "caja", hacia: "boveda", cajaId: "principal", turnoId: "t2" });
+BASE.finanzas = { libro: { "cierre-t9": { ...cierre, id: "cierre-t9", turnoId: "t9" } } };
+BASE.turnos.t2.movimientos = { m1: { id: "m1", ts: 11, tipo: "salida", categoria: "Gasto del negocio", monto: 5000, nota: "hielo", por: "Caja" } };
+const inicial = asiento("dueno", "Dueño", { id: "inicial-banco", tipo: "saldo_inicial", hacia: "banco" });
+const reverso = asiento("dueno", "Dueño", { id: "rev-cierre-t9", tipo: "reverso", corrige: "cierre-t9", desde: "boveda", hacia: "caja", nota: "mal conteo" });
+const L = "finanzas/libro/";
+const ajusteBoveda = asiento("dueno", "Dueño", { id: "a1", tipo: "ajuste", bolsillo: "ganancia", desde: "boveda", nota: "conteo" });
+caso("Libro", "dueno", "SÍ ajusta al conteo", "set", L + "a1", ajusteBoveda, SI);
+caso("Libro", "dueno", "NO ajusta sin nota", "set", L + "a1", { ...ajusteBoveda, nota: null }, NO);
+caso("Libro", "dueno", "NO ajusta contra Insumos", "set", L + "a1", { ...ajusteBoveda, bolsillo: "insumos" }, NO);
+const pago = asiento("dueno", "Dueño", { id: "p1", tipo: "gasto", bolsillo: "insumos", desde: "boveda", nota: "leche" });
+caso("Libro", "dueno", "SÍ paga a un proveedor desde la bóveda", "set", L + "p1", pago, SI);
+caso("Libro", "cajero", "NO saca plata de la bóveda", "set", L + "p1", { ...pago, uid: "cajero", por: "Caja" }, NO);
+caso("Libro", "dueno", "NO retira como dueño contra Insumos", "set", L + "p1", { ...pago, tipo: "retiro_dueno" }, NO);
+caso("Libro", "dueno", "NO registra un gasto sin nota", "set", L + "p1", { ...pago, nota: null }, NO);
+const veri = { id: "p9", ts: Date.now(), uid: "cajero", por: "Caja", monto: 9000 };
+caso("Verificar", "cajero", "SÍ verifica una transferencia", "set", "finanzas/verificaciones/p9", veri, SI);
+caso("Verificar", "mesero", "NO verifica transferencias", "set", "finanzas/verificaciones/p9", { ...veri, uid: "mesero", por: "Ana" }, NO);
+caso("Verificar", "cajero", "NO firma por otro", "set", "finanzas/verificaciones/p9", { ...veri, por: "Dueño" }, NO);
+const prop = asiento("dueno", "Dueño", { id: "prop-r5", tipo: "propinas", bolsillo: "propinas", desde: "boveda" });
+caso("Libro", "dueno", "SÍ paga propinas desde la bóveda", "set", L + "prop-r5", prop, SI);
+caso("Libro", "cajero", "NO paga propinas desde la bóveda", "set", L + "prop-r5", { ...prop, uid: "cajero", por: "Caja" }, NO);
+BASE.cuentas.c8 = { ...cobrada(60), liberada: true, liberadaTs: 1000, liberadaPor: "Caja" };
+for (const quien of ["cajero", "mesero"]) caso("Liberar", quien, "SÍ puede deshacer una mesa liberada", "set", "cuentas/c8/liberada", false, SI);
+const cons = asiento("dueno", "Dueño", { id: "k1", tipo: "consignacion", hacia: "banco", nota: "datáfono" });
+caso("Libro", "dueno", "SÍ anota una consignación", "set", L + "k1", cons, SI);
+caso("Libro", "cajero", "NO anota consignaciones", "set", L + "k1", { ...cons, uid: "cajero", por: "Caja" }, NO);
+caso("Libro", "dueno", "SÍ paga desde el banco", "set", L + "p1", { ...pago, desde: "banco" }, SI);
+caso("Libro", "cajero", "NO ajusta la bóveda", "set", L + "a1", { ...ajusteBoveda, uid: "cajero", por: "Caja" }, NO);
+caso("Libro", "cajero", "SÍ guarda el cierre en bóveda", "set", L + "cierre-t2", cierre, SI);
+caso("Libro", "cajero", "NO edita un asiento", "set", L + "cierre-t9/monto", 1, NO);
+caso("Libro", "cajero", "NO borra un asiento", "set", L + "cierre-t9", null, NO);
+caso("Libro", "dueno", "el administrador TAMPOCO borra un asiento", "set", L + "cierre-t9", null, NO);
+caso("Libro", "dueno", "ni borra el libro completo", "set", "finanzas", null, NO);
+caso("Libro", "cajero", "NO firma con el nombre de otro", "set", L + "cierre-t2", { ...cierre, por: "Dueño" }, NO);
+caso("Libro", "cajero", "NO guarda montos negativos", "set", L + "cierre-t2", { ...cierre, monto: -5 }, NO);
+caso("Libro", "cajero", "NO crea saldos iniciales", "set", L + "inicial-banco", { ...inicial, uid: "cajero", por: "Caja" }, NO);
+caso("Libro", "mesero", "NO escribe en el libro", "set", L + "cierre-t2", { ...cierre, uid: "mesero", por: "Ana" }, NO);
+caso("Libro", "dueno", "SÍ registra un saldo inicial", "set", L + "inicial-banco", inicial, SI);
+caso("Libro", "dueno", "SÍ reversa un asiento", "set", L + "rev-cierre-t9", reverso, SI);
+caso("Libro", "dueno", "NO reversa por otro monto", "set", L + "rev-cierre-t9", { ...reverso, monto: 1 }, NO);
+caso("Movimientos", "cajero", "NO cambia el monto de un movimiento", "set", "turnos/t2/movimientos/m1/monto", 1, NO);
+caso("Movimientos", "cajero", "SÍ anula un movimiento", "set", "turnos/t2/movimientos/m1/anulado", true, SI);
+
 BASE.cuentas.c7 = cobrada(60);
 BASE.cuentas.c8 = cobrada(1, { id: "c8" });
 BASE.cuentas.c9x = cuentaAbierta({ id: "c9x", pagos: once });
@@ -583,6 +629,10 @@ for (const [quien, ruta, debe, texto] of lecturas) {
   REGLAS = guardadas;
 }
 
+for (const [quien, ruta, debe] of [["cajero", "finanzas/libro", false], ["cajero", "finanzas/libro/cierre-t9", true], ["cajero", "finanzas/libro/inicial-boveda-x", true], ["mesero", "finanzas/libro/cierre-t9", false], ["dueno", "finanzas/libro", true]]) {
+  const ok = puedeLeer(BASE, ruta.split("/"), usuarios[quien]) === debe; total++; if (!ok) fallas++;
+  console.log(`${ok ? "✔" : "✘"} ${quien} ${debe ? "lee" : "NO lee"} ${ruta}`);
+}
 console.log(`\n${total - fallas} de ${total} pruebas cumplen lo esperado.`);
 if (fallas > 0 && !informativo) { console.error(`✘ ${fallas} prueba(s) fallaron: NO publiques estas reglas.`); process.exit(1); }
 if (fallas > 0) console.log(`(Modo informativo) ${fallas} diferencias respecto a lo esperado.`);
