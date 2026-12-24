@@ -5,6 +5,7 @@ import { Lock, Minus, Plus, Users } from "lucide-react";
 import { Hoja } from "../../componentes/Hoja.jsx";
 import { money } from "../../logica.js";
 import { styles } from "../../estilos.js";
+import { Vuelto } from "./Vuelto.jsx";
 import { METODO_META } from "../../constantes.js";
 
 /* Hoja «¿Cobrar esta cuenta?»: antes de registrar un cobro muestra de qué mesa es y qué se consumió, para que quien cobra
@@ -68,6 +69,7 @@ export function HojaConfirmarCobro({ datos, onCerrar, onConfirmar, titulo, detal
             {total !== datos.monto && <div style={styles.saldoFila}><span>Total de la cuenta</span><b>{money(total)}</b></div>}
             {quedara > 0 && <div style={styles.saldoFila}><span>Quedará por cobrar</span><b>{money(quedara)}</b></div>}
           </div>
+          {datos.recibido > 0 && <Vuelto monto={datos.monto} recibido={datos.recibido} propina={datos.propina} />}
           <BotonAsync cargando="Procesando…" autoFocus data-atajo="confirmar" style={{ ...styles.sendBtn, opacity: cobrando || faltaPersonas || faltaReferencia ? 0.4 : 1 }} disabled={cobrando || faltaPersonas || faltaReferencia} onClick={onConfirmar}>
             <Lock size={15} /> Sí, cobrar {money(datos.monto)}
           </BotonAsync>

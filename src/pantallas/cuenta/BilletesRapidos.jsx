@@ -17,9 +17,9 @@ function leer() {
 const ordenar = (l) => [...new Set(l)].sort((a, b) => b - a);
 
 /* Atajos para «con cuánto paga»: «Exacto» y billetes. Cada toque SUMA (50.000 + 20.000 = 70.000); «Borrar» vuelve a cero.
-   Los valores se editan con el lápiz (quitar con ✕, agregar uno nuevo con puntos de miles) y se guardan en este equipo.
+   Los valores se editan con el lápiz (solo si se pasa `editable`; en caja no se muestra para evitar toques por error).
    Solo escriben en el campo «recibido»: el cobro no cambia. */
-export function BilletesRapidos({ monto, recibido, onRecibido }) {
+export function BilletesRapidos({ monto, recibido, onRecibido, editable = false }) {
   const [valores, setValores] = useState(leer);
   const [editando, setEditando] = useState(false);
   const [nuevo, setNuevo] = useState("");
@@ -61,7 +61,7 @@ export function BilletesRapidos({ monto, recibido, onRecibido }) {
         <button key={n} type="button" className="bill-chip" onClick={(e) => tocar(e, () => { vibrar(8); onRecibido(String(actual + n)); })}>{money(n)}</button>
       ))}
       {actual > 0 && <button type="button" className="bill-chip" onClick={(e) => tocar(e, () => onRecibido(""))} aria-label="Borrar lo recibido"><X size={14} /> Borrar</button>}
-      <button type="button" className="bill-chip bill-chip--lapiz" onClick={() => setEditando(true)} aria-label="Editar los valores de los atajos" title="Editar valores"><Pencil size={14} /></button>
+      {editable && <button type="button" className="bill-chip bill-chip--lapiz" onClick={() => setEditando(true)} aria-label="Editar los valores de los atajos" title="Editar valores"><Pencil size={14} /></button>}
     </div>
   );
 }
