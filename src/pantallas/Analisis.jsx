@@ -545,7 +545,7 @@ export function Analisis({ turnos, equipo, mesas, onDetalle, cuentasVivas, order
               cuentasParaHistorial={cuentasParaHistorial} ordersParaHistorial={ordersParaHistorial} historialCompleto={historialCompleto} cargarHistorialCompleto={cargarHistorialCompleto} />
           </React.Suspense>
         )}
-        {tab === "resultado" && <ResultadoNegocio ventas={ventas} menu={menu || []} insumos={insumos || []} plantilla={plantilla} turnos={turnos || []} ahora={ahora} />}
+        {tab === "resultado" && <ResultadoNegocio ventas={ventas} menu={menu || []} insumos={insumos || []} plantilla={plantilla} turnos={turnos || []} ahora={ahora} config={config} cuentas={cuentasAnalisis || []} />}
         {tab === "resumen" && <Resumen ventas={ventas} ahora={ahora} />}
         {tab === "productos" && <Productos ventas={ventas} menu={menu || []} insumos={insumos || []} plantilla={plantilla} ahora={ahora} onCostos={() => setTab("costos")} />}
         {tab === "perdidas" && <Perdidas ventas={ventas} cuentas={cuentasAnalisis || []} ahora={ahora} usuarioActual={usuarioActual} />}

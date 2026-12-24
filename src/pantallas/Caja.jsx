@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { parcharCuenta } from "../cuentasOps.js";
+import { avisar } from "../avisos.jsx";
 import {
   Receipt, AlertTriangle, Search, X,
 } from "lucide-react";
@@ -84,7 +85,10 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
   const porLiberar = cuentas.filter(esPorLiberar).sort((a, b) => (b.pagadaTs || 0) - (a.pagadaTs || 0));
   const porCobrar = abiertas.reduce((a, c) => a + Math.max(0, cuentaGranTotal(orders, c) - pagosTotal(c)), 0);
   const mesasOcupadas = new Set([...abiertas, ...porLiberar].filter((c) => !esExterna(c)).map((c) => String(c.mesa))).size;
-  const liberar = (c) => parcharCuenta(c.id, { liberada: true, liberadaTs: Date.now(), liberadaPor: usuarioActual.nombre });
+  const liberar = async (c) => {
+    await parcharCuenta(c.id, { liberada: true, liberadaTs: Date.now(), liberadaPor: usuarioActual.nombre });
+    avisar({ texto: `${mesaNombre(mesas, c.mesa)} liberada`, deshacer: () => parcharCuenta(c.id, { liberada: false, liberadaTs: null, liberadaPor: null }) });
+  };
   const seleccionada = cuentas.find((c) => c.id === expandedId) || null;
 
   // Buscar cuentas por mesa, mesero, cliente o producto. Atajo: "/" lleva el cursor al buscador (en computador).

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BotonAsync } from "../componentes/BotonAsync.jsx";
 import { createPortal } from "react-dom";
 import { Hoja } from "../componentes/Hoja.jsx";
@@ -8,6 +8,9 @@ import { updateRecord } from "../firebase.js";
 import { FormularioMovimiento, ListaMovimientos, RegistrarMovimiento, AYUDA_MOVIMIENTOS } from "./MovimientosCaja.jsx";
 import { InfoTip } from "../componentes/InfoTip.jsx";
 import { FlujoEntrega, TarjetaRelevoPendiente } from "./RelevoCaja.jsx";
+import { TransferenciasPorVerificar } from "./TransferenciasPorVerificar.jsx";
+import { CajaFuerte } from "./CajaFuerte.jsx";
+import { ajustesFinanzas } from "../finanzas/ajustes.js";
 import { ResumenDia } from "./ResumenDia.jsx";
 import { HojaCierreTurno } from "./CierreTurno.jsx";
 import { useDispositivo } from "../useAncho.js";
@@ -46,6 +49,10 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
   const [filtroCaja, setFiltroCaja] = useState("todas");   // con varias cajas: ver los cierres de todas o de una sola
   const ancha = useDispositivo() !== "movil";
   const [flujoEntrega, setFlujoEntrega] = useState(null); // 'entregar' | 'asumir' | null
+
+  // la base configurada llega escrita al abrir la caja (se puede corregir si el conteo es otro)
+  const baseDiaria = ajustesFinanzas(config).baseDiaria;
+  useEffect(() => { if (baseDiaria > 0) setBase((b) => (b === "0" || b === "" ? String(baseDiaria) : b)); }, [baseDiaria]);
 
   const mesasAbiertas = cuentas.filter((c) => c.estado === "abierta");
   const esAdmin = tieneRol(usuarioActual, "admin");
@@ -147,6 +154,10 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
 
   return (
     <div className="ancho" style={styles.menuScroll}>
+      <CajaFuerte config={config} persistConfig={persistConfig} usuario={usuarioActual} esAdmin={esAdmin}
+        ultimoCierre={turnoAbierto ? null : todosCerrados.find((tr) => !variasCajas || !cajaActual || idCajaDe(tr) === cajaActual.id)} />
+      <TransferenciasPorVerificar usuario={usuarioActual} mesas={mesas}
+        transferencias={transferenciasDelTurno(cuentas, turnoAbierto || todosCerrados.find((tr) => !variasCajas || !cajaActual || idCajaDe(tr) === cajaActual.id))} />
       {!turnoAbierto ? (
         <div className="despliega" style={t.puerta}>
           <div style={t.puertaIcono}><Lock size={26} /></div>

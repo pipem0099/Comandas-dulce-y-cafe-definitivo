@@ -120,8 +120,10 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
       .map((it, idx) => ({ it, idx, n: completaReciente ? it.qty : itemListos(o, it) - itemServidos(o, it) }))
       .filter(({ it, n }) => enEstacion(it) && n > 0);
   };
+  // lo de ayer que nadie marcó como entregado no se queda pegado: a las 12 horas sale de la vista
+  const vigente = (o) => Date.now() - (o.listoTs || o.ts) < 12 * 60 * 60 * 1000;
   const recienListos = orders
-    .filter((o) => o.estado !== "cancelado" && o.estado !== "servido" && lineasListas(o).length > 0)
+    .filter((o) => o.estado !== "cancelado" && o.estado !== "servido" && vigente(o) && lineasListas(o).length > 0)
     .sort((a, b) => (b.listoTs || b.ts) - (a.listoTs || a.ts));
   const pendientes = active.filter((o) => o.estado === "pendiente");
   const preparando = active.filter((o) => o.estado !== "pendiente");
@@ -177,6 +179,7 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
     }
     prevAvisosRef.current = avisos;
   }, [avisos]);
+  const entregar = (o) => saveOrder(conProgreso(o, o.items.map((it) => ({ ...it, listos: itemListos(o, it), servidos: enEstacion(it) ? itemListos(o, it) : itemServidos(o, it) }))));
   const entendidoCambio = (o) => saveOrder({ ...o, cambioVisto: true });
   const entendidoCancel = (o) => saveOrder({ ...o, cancelAvisoVisto: true });
 
@@ -344,6 +347,7 @@ export function CocinaView({ orders, saveOrder, mesas, config, onKiosko }) {
                       )}
                     </div>
                   ))}
+                  <BotonAsync cargando="Guardando…" style={{ ...styles.ticketBtn, background: "var(--ok-solid)", marginTop: 8 }} onClick={() => entregar(o)}>Entregado</BotonAsync>
                   {completa && (
                     <>
                       <div style={styles.ticketDivider} />

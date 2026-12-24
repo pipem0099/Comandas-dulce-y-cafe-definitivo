@@ -19,6 +19,7 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
   const [editPriceValue, setEditPriceValue] = useState("");
   const [verFoto, setVerFoto] = useState(false);
   const [editCostValue, setEditCostValue] = useState("");
+  const [editNameValue, setEditNameValue] = useState("");
   const [configId, setConfigId] = useState(null); // producto cuyo panel de opciones / receta está abierto
   const [filtro, setFiltro] = useState("__todas__"); // categoría activa en la lista
   const [busqueda, setBusqueda] = useState("");
@@ -58,10 +59,15 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
     setEditPriceValue(item.price ? String(item.price) : "");
     setEditCostValue(item.cost ? String(item.cost) : "");
   };
+  useEffect(() => { const it = menu.find((x) => x.id === editingItemId); setEditNameValue(it ? it.name : ""); }, [editingItemId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const guardarEdicionItem = (item) => {
+    const nuevoNombre = editNameValue.trim();
+    if (!nuevoNombre) return;
     const nuevoPrecio = parseFloat(editPriceValue) || 0;
     const nuevoCosto = parseFloat(editCostValue) || 0;
-    persistMenu(menu.map((m) => (m.id === item.id ? { ...m, price: nuevoPrecio, cost: nuevoCosto } : m)));
+    persistMenu(menu.map((m) => (m.id === item.id ? { ...m, name: nuevoNombre, price: nuevoPrecio, cost: nuevoCosto } : m)));
+    if (nuevoNombre !== item.name) registrar(`Cambió el nombre de "${item.name}" a "${nuevoNombre}"`);
     if (nuevoPrecio !== item.price) registrar(`Cambió el precio de "${item.name}" de ${money(item.price)} a ${money(nuevoPrecio)}`);
     if (nuevoCosto !== (item.cost || 0)) registrar(`Actualizó el costo de "${item.name}" a ${money(nuevoCosto)}`);
     setEditingItemId(null); setEditPriceValue(""); setEditCostValue("");
@@ -236,11 +242,12 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
                     )}
                     <Despliegue abierto={abiertoAhora && !modoOrden}>
                       <div style={m.detalle}>
+                        <div><div style={m.etiqueta}>Nombre</div><input style={{ ...styles.editInput, width: "100%", boxSizing: "border-box" }} maxLength={60} aria-label="Nombre del producto" value={editNameValue} onChange={(e) => setEditNameValue(e.target.value)} /></div>
                         <div style={{ display: "flex", gap: 8 }}>
                           <div style={{ flex: 1 }}><div style={m.etiqueta}>Costo</div><CampoMonto style={{ ...styles.editInput, width: "100%" }} placeholder="Costo" value={editCostValue} onChange={setEditCostValue} /></div>
                           <div style={{ flex: 1 }}><div style={m.etiqueta}>Precio</div><CampoMonto style={{ ...styles.editInput, width: "100%" }} placeholder="Precio" value={editPriceValue} onChange={setEditPriceValue} /></div>
                         </div>
-                        <button data-atajo="confirmar" style={styles.sendBtn} onClick={() => guardarEdicionItem(item)}><Check size={15} /> Guardar precio y costo</button>
+                        <button data-atajo="confirmar" style={styles.sendBtn} onClick={() => guardarEdicionItem(item)}><Check size={15} /> Guardar cambios</button>
                         <button style={styles.modoChoiceBtn} onClick={() => toggleAgotado(item.id)}>{item.agotado ? "Marcar como disponible" : "Marcar como agotado"}</button>
                         <button style={styles.modoChoiceBtn} onClick={() => setConfigId(configId === item.id ? null : item.id)}>
                           <Settings2 size={16} /> Opciones{getEstaciones(config).length > 1 ? ", estación" : ""} y receta

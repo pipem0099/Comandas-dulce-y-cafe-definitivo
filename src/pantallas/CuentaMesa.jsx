@@ -1,3 +1,4 @@
+import { Vuelto } from "./cuenta/Vuelto.jsx";
 import { HojaMoverProductos } from "../componentes/HojaMoverProductos.jsx";
 import React, { useState, useEffect, useRef } from "react";
 import { BotonAsync } from "../componentes/BotonAsync.jsx";
@@ -99,7 +100,7 @@ export function MesaCuentaCard({ cuentas = [], menu = [], cuenta, orders, saveCu
   const [refTransf, setRefTransf] = useState("");
   const refTransfRef = useRef("");
   const cambiarRefTransf = (v) => { refTransfRef.current = v; setRefTransf(v); };
-  const pedirConfirmar = (monto, fn, metodo = metodoSel, incluyeTransf = false) => { cambiarRefTransf(""); setPorConfirmar({ monto, metodo, fn, pideReferencia: metodo === "transferencia" || incluyeTransf }); };
+  const pedirConfirmar = (monto, fn, metodo = metodoSel, incluyeTransf = false) => { cambiarRefTransf(""); setPorConfirmar({ monto, metodo, fn, recibido: metodo === "efectivo" ? parseFloat(efectivoRecibido) || 0 : 0, propina: vueltaPropina, pideReferencia: metodo === "transferencia" || incluyeTransf }); };
   const [cliNombre, setCliNombre] = useState("");
   const [cliTelefono, setCliTelefono] = useState("");
   const [cliDoc, setCliDoc] = useState("");
@@ -120,11 +121,7 @@ export function MesaCuentaCard({ cuentas = [], menu = [], cuenta, orders, saveCu
       <div style={styles.vueltosBox}>
         <BilletesRapidos monto={monto} recibido={efectivoRecibido} onRecibido={setEfectivoRecibido} />
         <CampoMonto autoFocus placeholder={`¿Con cuánto paga? (a cobrar ${money(monto)})`} value={efectivoRecibido} onChange={setEfectivoRecibido} onEnter={confirmarConEnter} />
-        {efectivoRecibido !== "" && (
-          <div style={{ ...styles.diferenciaBox, background: vueltos >= 0 ? "var(--c-e4eee1-b)" : "var(--c-fbe2dc-b)" }}>
-            {vueltos < 0 ? `Faltan ${money(Math.abs(vueltos))}` : vueltaPropina && vueltos > 0 ? `Se cobra ${money(monto + vueltos)}: ${money(monto)} + ${money(vueltos)} de propina` : `Total a devolver: ${money(vueltos)}`}
-          </div>
-        )}
+        {recibido > 0 && <Vuelto monto={monto} recibido={recibido} propina={vueltaPropina} />}
         {vueltos > 0 && (
           <button
             type="button" onClick={() => setVueltaPropina((v) => !v)}

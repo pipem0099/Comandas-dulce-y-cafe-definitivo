@@ -228,7 +228,10 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
     const c = cuentaDeMesa(cuentas, id);
     if (c && esPorLiberar(c)) setLiberarCuenta(c); else enterMesa(id);
   };
-  const liberarMesa = async (c) => { await parcharCuenta(c.id, { liberada: true, liberadaTs: Date.now(), liberadaPor: meseroActual }); setLiberarCuenta(null); };
+  const liberarMesa = async (c) => { await parcharCuenta(c.id, { liberada: true, liberadaTs: Date.now(), liberadaPor: meseroActual });
+    setLiberarCuenta(null);
+    avisar({ texto: `${mesaNombre(mesas, c.mesa)} liberada`, deshacer: () => parcharCuenta(c.id, { liberada: false, liberadaTs: null, liberadaPor: null }) });
+  };
   const accionesMesa = (id) => {
     const c = cuentaDeMesa(cuentas, id);
     const abierta = c && c.estado === "abierta";

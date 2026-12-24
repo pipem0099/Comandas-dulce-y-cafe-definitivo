@@ -14,6 +14,7 @@ import { pagosDe } from "../dinero.js";
 import { ReportesExtra, SeccionR } from "./ReportesExtra.jsx";
 import { DetalleVentaHoja } from "../componentes/DetalleVentaHoja.jsx";
 import { PanelPropinas } from "./PanelPropinas.jsx";
+import { comisionDatafono } from "../finanzas/datafono.js";
 import { QuedaDelPeriodo } from "./QuedaDelPeriodo.jsx";
 import { FilaFin } from "../componentes/FilaFin.jsx";
 import { CopiarResumen, armarTexto } from "../componentes/CopiarResumen.jsx";
@@ -146,7 +147,7 @@ export function ReportesView({ turnos, equipo, mesas, onVerDia, onVerProducto, o
           </div>
         )}
       </div>
-      {esAdmin && huboCostosCargados && <QuedaDelPeriodo margen={margenRango} cobertura={rentab.cobertura} turnos={turnos || []} desde={desde} hasta={hasta} ahora={Date.now()} titulo={etiquetaRango ? String(etiquetaRango).toUpperCase() : "GANANCIA"} />}
+      {esAdmin && huboCostosCargados && <QuedaDelPeriodo comision={comisionDatafono(pagadasRango, config && config.finanzas && config.finanzas.tarifas)} margen={margenRango} cobertura={rentab.cobertura} turnos={turnos || []} desde={desde} hasta={hasta} ahora={Date.now()} titulo={etiquetaRango ? String(etiquetaRango).toUpperCase() : "GANANCIA"} />}
       {esAdmin && !huboCostosCargados && ventaProductos > 0 && (
         <div className="rep-sin-costo">
           <div className="rep-sin-costo-texto">Agrégale costo a tus productos para ver aquí el margen de este período.</div>

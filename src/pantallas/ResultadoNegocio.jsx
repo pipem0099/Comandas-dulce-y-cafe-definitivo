@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { subscribeShared } from "../firebase.js";
+import { subscribeCollection, subscribeShared } from "../firebase.js";
 import { aplanar } from "../horasTrabajo.js";
 import { resultadoDelPeriodo } from "../resultado.js";
+import { ajustesFinanzas } from "../finanzas/ajustes.js";
 import { inicioDia } from "../analitica.js";
 import { money } from "../logica.js";
 import { Printer } from "lucide-react";
@@ -32,7 +33,9 @@ function Fila({ a, b, color, fuerte, menos }) {
   );
 }
 
-export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, ahora }) {
+export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, ahora, config, cuentas }) {
+  const [libro, setLibro] = useState([]);
+  useEffect(() => subscribeCollection("finanzas/libro", setLibro), []);
   const [clave, setClave] = useState("mes");
   const [arbolHoras, setArbolHoras] = useState(null);
   const [tarifas, setTarifas] = useState(null);
@@ -45,13 +48,13 @@ export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, aho
   const listo = cargado;
   const sinLeer = !cargado && espera;
   const registros = useMemo(() => aplanar(arbolHoras), [arbolHoras]);
-  const r = useMemo(() => resultadoDelPeriodo({ ventas, menu, insumos, plantilla, turnos, registrosHoras: registros, tarifas: tarifas || {}, desde, hasta, ahora }), [ventas, menu, insumos, plantilla, turnos, registros, tarifas, desde, hasta, ahora]);
+  const r = useMemo(() => resultadoDelPeriodo({ ventas, menu, insumos, plantilla, turnos, registrosHoras: registros, tarifas: tarifas || {}, tarifasDatafono: config && config.finanzas && config.finanzas.tarifas, libro, cuentas, gastosFijos: ajustesFinanzas(config).gastosFijos, desde, hasta, ahora }), [ventas, menu, insumos, plantilla, turnos, registros, tarifas, libro, config, cuentas, desde, hasta, ahora]);
 
   const imprimirResultado = () => imprimir(
     <Hoja titulo="Lo que me queda" subtitulo={(PERIODOS.find((x) => x[0] === clave) || [])[1]}>
       <Seccion titulo="Resultado del período">
         <Tabla cols={[{ t: "Concepto", v: (f) => f[0] }, { t: "Valor", d: true, w: "28%", v: (f) => f[1] }]}
-          filas={[["Ventas (sin propinas, con descuentos)", money(r.ventas)], ["Costo de los productos vendidos", "−" + money(r.costoProductos)], ["Margen sobre productos", money(r.margenProductos)], ["Nómina del período", "−" + money(r.nomina)], ["Gastos del negocio", "−" + money(r.gastos)]]}
+          filas={[["Ventas (sin propinas, con descuentos)", money(r.ventas)], ["Costo de los productos vendidos", "−" + money(r.costoProductos)], ["Margen sobre productos", money(r.margenProductos)], ["Nómina del período", "−" + money(r.nomina)], ["Gastos del negocio", "−" + money(r.gastos)], ...(r.comision ? [["Comisión datáfono", "−" + money(r.comision)]] : [])]}
           pie={["Lo que me queda", money(r.quedan)]} />
       </Seccion>
     </Hoja>
@@ -88,8 +91,27 @@ export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, aho
         <Fila a="Margen sobre productos" b={r.margenProductos} fuerte />
         <Fila menos a="Nómina del período" b={r.nomina} />
         <Fila menos a="Gastos del negocio" b={r.gastos} />
+        {r.comision > 0 && <Fila menos a="Comisión datáfono" b={r.comision} />}
       </div>
       </div>
+
+      {listo && r.ventas > 0 && (
+        <div className="despliega" style={{ padding: "14px 16px 6px", marginBottom: 12, borderRadius: 18, background: C.fondo, border: `1px solid ${C.borde}` }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+            <span style={{ flex: 1, fontWeight: 700, color: C.texto }}>Bolsillos del período</span>
+            <InfoTip titulo="Bolsillos">Insumos: costo de lo vendido. Operativo: nómina, gastos, datáfono y gastos fijos por día. Ganancia: lo que sobra. No es el saldo que tienes guardado.</InfoTip>
+          </div>
+          <div aria-hidden="true" style={{ display: "flex", gap: 3, height: 8, borderRadius: 8, overflow: "hidden", marginBottom: 6 }}>
+            {[[r.bolsillos.insumos, C.oro], [r.bolsillos.operativo, C.suave], [r.bolsillos.ganancia, C.verde]].map(([v, color], i) => (
+              <span key={i} style={{ flexGrow: Math.max(0, v), background: color, transition: "flex-grow .5s cubic-bezier(.32,.72,0,1)" }} />
+            ))}
+          </div>
+          <Fila a="Insumos" b={r.bolsillos.insumos} color={C.oro} />
+          <Fila a="Operativo" b={r.bolsillos.operativo} />
+          <Fila a="Ganancia" b={r.bolsillos.ganancia} color={r.bolsillos.ganancia < 0 ? C.rojo : C.verde} fuerte />
+          {r.bolsillos.sinClasificar > 0.5 && <Fila a="Sin clasificar (sin costo)" b={r.bolsillos.sinClasificar} />}
+        </div>
+      )}
 
       {sinLeer && (
         <div className="an-nota" style={{ color: C.oro, marginBottom: 8 }}>No se pudieron leer las horas ni las tarifas: la nómina no está incluida. Publica las reglas más recientes de Firebase.</div>
@@ -107,7 +129,7 @@ export function ResultadoNegocio({ ventas, menu, insumos, plantilla, turnos, aho
         <div className="an-nota suave" style={{ marginBottom: 8 }}>{r.trabajandoAhora} {r.trabajandoAhora === 1 ? "persona sigue trabajando" : "personas siguen trabajando"}: su pago entra cuando marque la salida.</div>
       )}
       <div className="barra-acciones">
-        <CopiarResumen texto={() => armarTexto("Lo que me queda · " + (PERIODOS.find((x) => x[0] === clave) || [])[1], null, [["Resultado", [["Ventas (sin propinas)", money(r.ventas)], ["Costo de productos", "−" + money(r.costoProductos)], ["Margen sobre productos", money(r.margenProductos)], ["Nómina", "−" + money(r.nomina)], ["Gastos del negocio", "−" + money(r.gastos)], ["Lo que me queda", money(r.quedan)]]]])} />
+        <CopiarResumen texto={() => armarTexto("Lo que me queda · " + (PERIODOS.find((x) => x[0] === clave) || [])[1], null, [["Resultado", [["Ventas (sin propinas)", money(r.ventas)], ["Costo de productos", "−" + money(r.costoProductos)], ["Margen sobre productos", money(r.margenProductos)], ["Nómina", "−" + money(r.nomina)], ["Gastos del negocio", "−" + money(r.gastos)], ...(r.comision ? [["Comisión datáfono", "−" + money(r.comision)]] : []), ["Lo que me queda", money(r.quedan)]]]])} />
         <button type="button" className="copiar-resumen" onClick={imprimirResultado}><Printer size={14} /><span>Imprimir / PDF</span></button>
       </div>
     </>

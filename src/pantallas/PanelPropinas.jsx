@@ -4,7 +4,8 @@ import { Wallet, ChevronDown, Undo2 } from "lucide-react";
 import { Hoja } from "../componentes/Hoja.jsx";
 import { Despliegue } from "../componentes/Comunes.jsx";
 import { CampoFecha } from "../componentes/Campos.jsx";
-import { subscribeShared, subscribeCollection, guardarReparto, anularRepartoPropinas } from "../firebase.js";
+import { subscribeShared, subscribeCollection, guardarReparto, anularRepartoPropinas, getCollectionAll } from "../firebase.js";
+import { salidaPropinas, reversoDe, saldos } from "../finanzas/libro.js";
 import { clasificarPropinas, desglosePorTurno, dividirPropina, armarReparto } from "../propinas.js";
 import { money, uid } from "../logica.js";
 import { dateTimeLabel, dayLabel } from "../utilidades.js";
@@ -30,7 +31,9 @@ const verde = "var(--c-5b7553-t)", ambar = "var(--c-b98a2e-t)", gris = "var(--c-
 const diaCorto = (clave) => dayLabel(new Date(`${clave}T12:00:00`).getTime());
 const nuevoId = () => `r${uid()}`;
 
-function HojaReparto({ pendientes, total, equipo, etiqueta, desde, hasta, usuarioActual, onListo, onCerrar }) {
+function HojaReparto({ pendientes, total, equipo, etiqueta, desde, hasta, usuarioActual, onListo, onCerrar, turnos }) {
+  const [origen, setOrigen] = useState("aparte"); // de dónde sale el efectivo (se elige Caja o Caja Fuerte para que quede anotado)
+  const abiertos = (turnos || []).filter((t) => t.estado === "abierto");
   const [modo, setModo] = useState("varios");
   const [elegidos, setElegidos] = useState([]);
   const [trabajando, setTrabajando] = useState(false);
@@ -46,7 +49,18 @@ function HojaReparto({ pendientes, total, equipo, etiqueta, desde, hasta, usuari
     setTrabajando(true); setError("");
     const repartoId = nuevoId();
     const arm = armarReparto({ pendientes, destinatarios: quienes, modo, repartoId, ahora: Date.now(), usuario: usuarioActual, desde, hasta, periodo: etiqueta });
-    const r = arm ? await guardarReparto({ repartoId, ...arm }) : { ok: false, motivo: "vacio" };
+    let extra = {};
+    if (arm && origen === "boveda") {
+      const libro = await getCollectionAll("finanzas/libro");
+      if (saldos(libro).boveda < total) { setTrabajando(false); return setError("No alcanza lo guardado en la Caja Fuerte. Elige otro origen."); }
+      const a = salidaPropinas({ repartoId, monto: total, usuario: usuarioActual });
+      extra = { [`finanzas/libro/${a.id}`]: a }; arm.reparto.origen = { tipo: "boveda" };
+    } else if (arm && origen !== "aparte") {
+      const movId = `prop-${repartoId}`;
+      extra = { [`turnos/${origen}/movimientos/${movId}`]: { id: movId, ts: Date.now(), tipo: "salida", categoria: "Propinas al equipo", monto: total, nota: "Reparto de propinas", por: usuarioActual.nombre } };
+      arm.reparto.origen = { tipo: "caja", turnoId: origen, movId };
+    }
+    const r = arm ? await guardarReparto({ repartoId, ...arm, extra }) : { ok: false, motivo: "vacio" };
     setTrabajando(false);
     if (r.ok) { onListo && onListo(); cerrar(); }
     else setError(r.motivo === "sin-conexion" ? "Sin conexión: el reparto necesita internet para quedar guardado. Inténtalo cuando vuelva." : "No se pudo guardar. Puede que otro administrador ya haya repartido alguna de estas propinas: cierra esta ventana, revisa y vuelve a intentar.");
@@ -78,6 +92,11 @@ function HojaReparto({ pendientes, total, equipo, etiqueta, desde, hasta, usuari
                 </button>
               );
             })}
+          </div>
+          <div role="radiogroup" aria-label="De dónde sale el efectivo" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {[["boveda", "Caja Fuerte"], ...abiertos.map((t) => [t.id, t.cajaNombre || "Caja"]), ["aparte", "No registrar"]].map(([k, l]) => (
+              <button key={k} type="button" role="radio" aria-checked={origen === k} style={{ ...(origen === k ? pillSel : pill), flex: 1 }} onClick={() => { setOrigen(k); setError(""); }}>{l}</button>
+            ))}
           </div>
           {error && <div role="alert" style={{ fontSize: 13, color: rojo }}>{error}</div>}
           <div style={{ display: "flex", gap: 8 }}>
@@ -217,7 +236,16 @@ export function PanelPropinas({ cuentasRango, cuentasTodas, turnos, equipo, usua
 
   const confirmarAnular = async () => {
     const r = anular; if (!r) return;
-    const res = await anularRepartoPropinas({ repartoId: r.id, reparto: r, quien: usuarioActual.nombre });
+    const extra = {};
+    const o = r.origen || {};
+    if (o.tipo === "boveda") {
+      const a = reversoDe({ id: `prop-${r.id}`, tipo: "propinas", monto: r.total, desde: "boveda" }, { usuario: usuarioActual, nota: "Reparto anulado" });
+      extra[`finanzas/libro/${a.id}`] = a;
+    }
+    const sigueAbierto = o.tipo === "caja" && (turnos || []).some((t) => t.id === o.turnoId && t.estado === "abierto");
+    if (sigueAbierto) { const m = `turnos/${o.turnoId}/movimientos/${o.movId}`; extra[`${m}/anulado`] = true; extra[`${m}/anuladoPor`] = usuarioActual.nombre; extra[`${m}/anuladoTs`] = Date.now(); }
+    const res = await anularRepartoPropinas({ repartoId: r.id, reparto: r, quien: usuarioActual.nombre, extra });
+    if (res.ok && o.tipo === "caja" && !sigueAbierto) avisar({ texto: "Ese turno ya cerró", detalle: "Registra como ingreso el dinero que vuelva a la caja." });
     setRecienRepartido(false);
     res.ok ? setMensaje("Reparto anulado") : avisar({ texto: res.motivo === "sin-conexion" ? "Sin conexión: no se pudo anular" : "No se pudo anular el reparto", tipo: "error" });
     setAnular(null);
@@ -342,7 +370,7 @@ export function PanelPropinas({ cuentasRango, cuentasTodas, turnos, equipo, usua
         )}
       </div>
 
-      {reparto && <HojaReparto pendientes={datos.pendientes} total={datos.totalPendiente} equipo={equipo} etiqueta={etiqueta} desde={d0} hasta={h0} usuarioActual={usuarioActual} onListo={() => { setMensaje(`Reparto de ${money(datos.totalPendiente)} guardado`); setRecienRepartido(true); }} onCerrar={() => setReparto(false)} />}
+      {reparto && <HojaReparto turnos={turnos} pendientes={datos.pendientes} total={datos.totalPendiente} equipo={equipo} etiqueta={etiqueta} desde={d0} hasta={h0} usuarioActual={usuarioActual} onListo={() => { setMensaje(`Reparto de ${money(datos.totalPendiente)} guardado`); setRecienRepartido(true); }} onCerrar={() => setReparto(false)} />}
       {anular && (
         <Hoja onCerrar={() => setAnular(null)} ancho={420} gap={12} label="Anular reparto" z={320} centro>
           {({ cerrar }) => (
