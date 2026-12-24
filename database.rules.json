@@ -174,6 +174,21 @@
         }
       }
     },
+    "finanzas": {
+      "verificaciones": {
+        ".read": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true || root.child('perfiles').child(auth.uid).child('roles').child('cajero').val() === true)",
+        "$pago": {
+          ".write": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true || root.child('perfiles').child(auth.uid).child('roles').child('cajero').val() === true) && !data.exists() && newData.hasChildren(['id', 'ts', 'uid', 'por', 'monto']) && newData.child('id').val() === $pago && newData.child('uid').val() === auth.uid && newData.child('por').val() === root.child('perfiles').child(auth.uid).child('nombre').val()"
+        }
+      },
+      "libro": {
+        ".read": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true",
+        "$id": {
+          ".read": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true || root.child('perfiles').child(auth.uid).child('roles').child('cajero').val() === true) && (!data.exists() || data.child('tipo').val() === 'cierre_boveda')",
+          ".write": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true || root.child('perfiles').child(auth.uid).child('roles').child('cajero').val() === true) && !data.exists() && newData.hasChildren(['id', 'ts', 'tipo', 'monto', 'uid', 'por']) && newData.child('id').val() === $id && newData.child('uid').val() === auth.uid && newData.child('por').val() === root.child('perfiles').child(auth.uid).child('nombre').val() && newData.child('monto').isNumber() && newData.child('monto').val() > 0 && newData.child('monto').val() % 1 === 0 && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 60000 && newData.child('ts').val() > now - 600000 && (!newData.child('desde').exists() || newData.child('desde').val() === 'caja' || newData.child('desde').val() === 'boveda' || newData.child('desde').val() === 'banco' || newData.child('desde').val() === 'datafono') && (!newData.child('hacia').exists() || newData.child('hacia').val() === 'caja' || newData.child('hacia').val() === 'boveda' || newData.child('hacia').val() === 'banco' || newData.child('hacia').val() === 'datafono') && (!newData.child('nota').exists() || (newData.child('nota').isString() && newData.child('nota').val().length <= 300)) && ((newData.child('tipo').val() === 'cierre_boveda' && newData.child('desde').val() === 'caja' && newData.child('hacia').val() === 'boveda' && newData.child('turnoId').isString() && $id === 'cierre-' + newData.child('turnoId').val()) || (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true && newData.child('tipo').val() === 'saldo_inicial' && !newData.child('desde').exists() && newData.child('hacia').exists() && ((newData.child('hacia').val() === 'caja' && newData.child('cajaId').isString() && $id === 'inicial-caja-' + newData.child('cajaId').val()) || (newData.child('hacia').val() !== 'caja' && $id === 'inicial-' + newData.child('hacia').val()))) || (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true && newData.child('tipo').val() === 'ajuste' && newData.child('bolsillo').val() === 'ganancia' && newData.child('nota').exists() && (((newData.child('hacia').val() === 'boveda' || newData.child('hacia').val() === 'banco') && !newData.child('desde').exists()) || ((newData.child('desde').val() === 'boveda' || newData.child('desde').val() === 'banco') && !newData.child('hacia').exists()))) || (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true && newData.child('nota').exists() && (((newData.child('desde').val() === 'boveda' || newData.child('desde').val() === 'banco') && !newData.child('hacia').exists() && ((newData.child('tipo').val() === 'gasto' && (newData.child('bolsillo').val() === 'insumos' || newData.child('bolsillo').val() === 'operativo')) || (newData.child('tipo').val() === 'retiro_dueno' && newData.child('bolsillo').val() === 'ganancia'))) || (newData.child('tipo').val() === 'aporte' && newData.child('bolsillo').val() === 'ganancia' && (newData.child('hacia').val() === 'boveda' || newData.child('hacia').val() === 'banco') && !newData.child('desde').exists()))) || (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true && newData.child('tipo').val() === 'consignacion' && newData.child('hacia').val() === 'banco' && !newData.child('desde').exists()) || (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true && newData.child('tipo').val() === 'propinas' && newData.child('bolsillo').val() === 'propinas' && newData.child('desde').val() === 'boveda' && !newData.child('hacia').exists() && $id.beginsWith('prop-')) || (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true && newData.child('tipo').val() === 'reverso' && newData.child('corrige').isString() && $id === 'rev-' + newData.child('corrige').val() && root.child('finanzas').child('libro').child(newData.child('corrige').val()).exists() && root.child('finanzas').child('libro').child(newData.child('corrige').val()).child('tipo').val() !== 'reverso' && newData.child('monto').val() === root.child('finanzas').child('libro').child(newData.child('corrige').val()).child('monto').val() && newData.child('desde').val() === root.child('finanzas').child('libro').child(newData.child('corrige').val()).child('hacia').val() && newData.child('hacia').val() === root.child('finanzas').child('libro').child(newData.child('corrige').val()).child('desde').val() && newData.child('nota').exists()))"
+        }
+      }
+    },
     "turnos": {
       ".read": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true",
@@ -181,7 +196,29 @@
         "aperturaTs"
       ],
       "$id": {
-        ".write": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true || root.child('perfiles').child(auth.uid).child('roles').child('cajero').val() === true) && newData.exists() && (!data.exists() || data.child('estado').val() !== 'cerrado')"
+        ".write": "auth != null && root.child('perfiles').child(auth.uid).child('activo').val() === true && (root.child('perfiles').child(auth.uid).child('roles').child('admin').val() === true || root.child('perfiles').child(auth.uid).child('roles').child('cajero').val() === true) && newData.exists() && (!data.exists() || data.child('estado').val() !== 'cerrado')",
+        "movimientos": {
+          "$mov": {
+            "ts": {
+              ".validate": "!data.exists() || newData.val() === data.val()"
+            },
+            "tipo": {
+              ".validate": "!data.exists() || newData.val() === data.val()"
+            },
+            "categoria": {
+              ".validate": "!data.exists() || newData.val() === data.val()"
+            },
+            "monto": {
+              ".validate": "!data.exists() || newData.val() === data.val()"
+            },
+            "nota": {
+              ".validate": "!data.exists() || newData.val() === data.val()"
+            },
+            "por": {
+              ".validate": "!data.exists() || newData.val() === data.val()"
+            }
+          }
+        }
       }
     },
     "inventario": {
