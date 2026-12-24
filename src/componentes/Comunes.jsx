@@ -1,3 +1,4 @@
+import { subscribeShared } from "../firebase.js";
 import React, { useState, useRef, useEffect, useCallback, Children, cloneElement, isValidElement } from "react";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { METODO_META } from "../constantes.js";
@@ -59,9 +60,11 @@ export function AvisoActivarNotificaciones() {
 }
 
 export function MetodoPills({ selected, onSelect }) {
+  const [conTarjeta, setConTarjeta] = useState(true); // se apaga desde «Resumen → Datáfono»
+  useEffect(() => subscribeShared("config/finanzas/datafono/activo", true, setConTarjeta), []);
   return (
     <div style={styles.metodoPillsRow}>
-      {Object.entries(METODO_META).map(([key, meta]) => {
+      {Object.entries(METODO_META).filter(([key]) => key !== "tarjeta" || conTarjeta !== false).map(([key, meta]) => {
         const Icon = meta.icon;
         const isSel = selected === key;
         return (
