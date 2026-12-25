@@ -22,7 +22,7 @@ export function cierreABoveda({ turnoId, cajaId = "principal", contado, baseDiar
   const excedente = Math.max(0, Math.round(contado) - Math.round(baseDiaria)) + Math.round(retiros);
   if (excedente <= 0) return null;
   // id fijo por turno: un doble toque o un reintento no guarda el cierre dos veces
-  return { ...base({ ...d, id: `cierre-${turnoId}`, monto: excedente }), tipo: "cierre_boveda", desde: "caja", hacia: "boveda", cajaId, turnoId };
+  return { ...base({ ...d, id: `cierre-${turnoId}`, monto: excedente }), dejado: Math.round(baseDiaria), tipo: "cierre_boveda", desde: "caja", hacia: "boveda", cajaId, turnoId };
 }
 
 /** Asiento contrario a uno existente. Id fijo: cada asiento se reversa una sola vez. */
@@ -68,7 +68,7 @@ export function saldoBanco(asientos, verificaciones) {
 export function movimientoBoveda({ clase, id, monto, esperado, usuario, nota, ahora, lugar = "boveda" }) {
   const m = clase === "consignacion" && lugar === "banco" ? CONSIGNACION : MANUALES[clase];
   if (!m) throw new Error("clase-invalida");
-  if (!nota || !nota.trim()) throw new Error("nota-obligatoria");
+  if (!m.entra && (!nota || !nota.trim())) throw new Error("nota-obligatoria");
   if (!m.entra && monto > esperado) throw new Error("saldo-insuficiente");
   return { ...base({ id, monto, usuario, nota, ahora }), tipo: m.tipo, bolsillo: m.bolsillo, ...(m.concepto ? { concepto: m.concepto } : {}), ...(m.entra ? { hacia: lugar } : { desde: lugar }) };
 }
@@ -84,6 +84,24 @@ export function gastosBoveda(asientos, desde, hasta) {
   const deshechos = new Set(lista.filter((a) => a.tipo === "reverso").map((a) => a.corrige));
   const validos = lista.filter((a) => a.tipo === "gasto" && a.bolsillo === "operativo" && !a.concepto && !deshechos.has(a.id) && a.ts >= desde && a.ts < hasta);
   return { total: validos.reduce((s, a) => s + a.monto, 0), cuantos: validos.length };
+}
+
+/** Traslado de la caja fuerte al banco: mueve plata, no es gasto (no lleva bolsillo). */
+export function traslado({ id, monto, esperado, usuario, nota, ahora }) {
+  if (monto > esperado) throw new Error("saldo-insuficiente");
+  return { ...base({ id, monto, usuario, nota, ahora }), tipo: "traslado", desde: "boveda", hacia: "banco" };
+}
+
+/** Ciclo de la caja fuerte: lo que ha entrado desde la última vez que quedó en $0. Los registros deshechos no cuentan. */
+export function cicloBoveda(asientos) {
+  const lista = Object.values(asientos || {});
+  const deshechos = new Set(lista.filter((a) => a.tipo === "reverso").map((a) => a.corrige));
+  let saldo = 0, acumulado = 0, desde = null;
+  lista.filter((a) => a.tipo !== "reverso" && !deshechos.has(a.id) && (a.desde === "boveda" || a.hacia === "boveda")).sort((a, b) => a.ts - b.ts).forEach((a) => {
+    if (a.hacia === "boveda") { saldo += a.monto; acumulado += a.monto; }
+    else { saldo -= a.monto; if (saldo <= 0) { acumulado = 0; desde = a.ts; } }
+  });
+  return { acumulado, desde };
 }
 
 export function saldos(asientos) {
