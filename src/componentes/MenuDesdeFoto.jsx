@@ -27,7 +27,7 @@ function FilaRevision({ f, onCambio }) {
         <input style={{ ...c.input, fontWeight: 600 }} value={f.nombre} onChange={(e) => onCambio({ nombre: e.target.value })} aria-label="Nombre del producto" />
       </label>
       <div style={{ display: "flex", gap: 8, paddingLeft: 30 }}>
-        <div style={{ flex: "0 0 38%" }}><CampoMonto style={{ ...c.input, borderColor: f.dudoso ? "var(--warn-solid)" : undefined }} placeholder="Precio" value={f.precio} onChange={(v) => onCambio({ precio: v, dudoso: false })} /></div>
+        <div style={{ flex: "0 0 38%" }}><CampoMonto style={{ ...c.input, ...(f.dudoso ? { border: "1px solid var(--warn-solid)" } : null) }} placeholder="Precio" value={f.precio} onChange={(v) => onCambio({ precio: v, dudoso: false })} /></div>
         <input style={{ ...c.input, flex: 1, minWidth: 0 }} list="menu-foto-categorias" value={f.cat} onChange={(e) => onCambio({ cat: e.target.value })} placeholder="Categoría" aria-label="Categoría" />
       </div>
       {(f.dudoso || f.existe) && (
