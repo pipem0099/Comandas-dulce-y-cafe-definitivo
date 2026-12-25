@@ -96,11 +96,12 @@ const ASIENTO = [
   + ` && ((${ES("hacia", "caja")} && ${N("cajaId")}.isString() && $id === 'inicial-caja-' + ${N("cajaId")}.val()) || (${N("hacia")}.val() !== 'caja' && $id === 'inicial-' + ${N("hacia")}.val())))`
   + ` || (${rol("admin")} && ${ES("tipo", "ajuste")} && ${ES("bolsillo", "ganancia")} && ${N("nota")}.exists()`
   + ` && (((${ES("hacia", "boveda")} || ${ES("hacia", "banco")}) && !${N("desde")}.exists()) || ((${ES("desde", "boveda")} || ${ES("desde", "banco")}) && !${N("hacia")}.exists())))`
-  + ` || (${rol("admin")} && ${N("nota")}.exists() && (((${ES("desde", "boveda")} || ${ES("desde", "banco")}) && !${N("hacia")}.exists()`
+  + ` || (${rol("admin")} && (${N("nota")}.exists() || ${ES("tipo", "aporte")}) && (((${ES("desde", "boveda")} || ${ES("desde", "banco")}) && !${N("hacia")}.exists()`
   + ` && ((${ES("tipo", "gasto")} && (${ES("bolsillo", "insumos")} || ${ES("bolsillo", "operativo")})) || (${ES("tipo", "retiro_dueno")} && ${ES("bolsillo", "ganancia")})))`
   + ` || (${ES("tipo", "aporte")} && ${ES("bolsillo", "ganancia")} && (${ES("hacia", "boveda")} || ${ES("hacia", "banco")}) && !${N("desde")}.exists())))`
   + ` || (${rol("admin")} && ${ES("tipo", "consignacion")} && ${ES("hacia", "banco")} && !${N("desde")}.exists())`
   + ` || (${rol("admin")} && ${ES("tipo", "propinas")} && ${ES("bolsillo", "propinas")} && ${ES("desde", "boveda")} && !${N("hacia")}.exists() && $id.beginsWith('prop-'))`
+  + ` || (${rol("admin")} && ${ES("tipo", "traslado")} && ${ES("desde", "boveda")} && ${ES("hacia", "banco")} && !${N("bolsillo")}.exists() && root.child('finanzas').child('libro').child('inicial-banco').exists())`
   + ` || (${rol("admin")} && ${ES("tipo", "reverso")} && ${N("corrige")}.isString() && $id === 'rev-' + ${N("corrige")}.val() && ${ORIGINAL}.exists()`
   + ` && ${ORIGINAL}.child('tipo').val() !== 'reverso' && ${N("monto")}.val() === ${ORIGINAL}.child('monto').val() && ${N("desde")}.val() === ${ORIGINAL}.child('hacia').val() && ${N("hacia")}.val() === ${ORIGINAL}.child('desde').val() && ${N("nota")}.exists()))`,
 ].join(" && ");
@@ -379,7 +380,7 @@ const reglas = {
         uid: { ".validate": "newData.isString() && newData.val().length <= 80" },
         nombre: { ".validate": "newData.isString() && newData.val().length <= 120" },
         rol: { ".validate": "newData.isString() && newData.val().length <= 80" },
-        accion: { ".validate": "newData.isString() && (newData.val() === 'cancelar_cuenta' || newData.val() === 'cancelar_pedido' || newData.val() === 'quitar_producto' || newData.val() === 'cambiar_producto' || newData.val() === 'descuento' || newData.val() === 'deshacer_cancelacion' || newData.val() === 'quitar_descuento' || newData.val() === 'anular_pago' || newData.val() === 'dejar_pendiente' || newData.val() === 'cobrar_pendiente' || newData.val() === 'condonar_deuda' || newData.val() === 'emitir_factura' || newData.val() === 'anular_factura' || newData.val() === 'guardar_credenciales_fiscales' || newData.val() === 'guardar_mapeo_fiscal' || newData.val() === 'prueba_emision_fiscal' || newData.val() === 'borrar_registros')" },
+        accion: { ".validate": "newData.isString() && (newData.val() === 'diferencia_apertura' || newData.val() === 'cancelar_cuenta' || newData.val() === 'cancelar_pedido' || newData.val() === 'quitar_producto' || newData.val() === 'cambiar_producto' || newData.val() === 'descuento' || newData.val() === 'deshacer_cancelacion' || newData.val() === 'quitar_descuento' || newData.val() === 'anular_pago' || newData.val() === 'dejar_pendiente' || newData.val() === 'cobrar_pendiente' || newData.val() === 'condonar_deuda' || newData.val() === 'emitir_factura' || newData.val() === 'anular_factura' || newData.val() === 'guardar_credenciales_fiscales' || newData.val() === 'guardar_mapeo_fiscal' || newData.val() === 'prueba_emision_fiscal' || newData.val() === 'borrar_registros')" },
         cuentaId: { ".validate": "newData.isString() && newData.val().length <= 80" },
         mesa: { ".validate": "(newData.isString() && newData.val().length <= 80) || newData.isNumber()" },
         monto: { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000" },

@@ -1,8 +1,9 @@
 import { comisionDatafono } from "../src/finanzas/datafono.js";
 import { resultadoDelPeriodo } from "../src/resultado.js";
 import { armarReparto } from "../src/propinas.js";
+import { saldoBolsillos } from "../src/finanzas/bolsillos.js";
 import assert from "node:assert/strict";
-import { saldoInicial, cierreABoveda, reversoDe, saldos, ajusteAlConteo, movimientoBoveda, gastosBoveda, saldoBanco } from "../src/finanzas/libro.js";
+import { saldoInicial, cierreABoveda, reversoDe, saldos, ajusteAlConteo, movimientoBoveda, gastosBoveda, saldoBanco, traslado, cicloBoveda } from "../src/finanzas/libro.js";
 import { ajustesFinanzas } from "../src/finanzas/ajustes.js";
 
 const usuario = { uid: "u", nombre: "Dueño" };
@@ -44,4 +45,16 @@ assert.equal(arm.reparto.hasta, 500);
 const ib = saldoInicial({ lugar: "banco", monto: 1000, usuario, ahora: 100 });
 assert.equal(saldoBanco([ib], [{ monto: 500, ts: 200, pagoTs: 50 }, { monto: 300, ts: 200, pagoTs: 150 }]), 1300);
 assert.equal(saldoBanco([], []), null);
+const en = (ts, x) => ({ ...x, ts });
+const c1 = en(10, saldoInicial({ lugar: "boveda", monto: 100, usuario }));
+const vacia = en(20, traslado({ id: "t1", monto: 100, esperado: 100, usuario }));
+const despues = en(30, movimientoBoveda({ clase: "aporte", id: "ap", monto: 40, usuario }));
+assert.deepEqual(cicloBoveda([c1, vacia, despues]), { acumulado: 40, desde: 20 });
+assert.deepEqual(cicloBoveda([c1, vacia, en(25, reversoDe(vacia, { usuario, nota: "error" }))]), { acumulado: 100, desde: null });
+assert.equal(saldos([c1, vacia]).banco, 100);
+assert.equal(gastosBoveda([c1, vacia], 0, Infinity).total, 0);
+assert.throws(() => traslado({ id: "t2", monto: 101, esperado: 100, usuario }));
+const rb = { costoProductos: 100, nomina: 30, fijos: 20, comision: 5, ventas: 400, bolsillos: { sinClasificar: 0 } };
+const sb = saldoBolsillos({ r: rb, desde: 0, libro: [{ id: "g", ts: 1, tipo: "gasto", bolsillo: "insumos", monto: 40 }], turnos: [{ movimientos: { a: { ts: 1, categoria: "Gasto del negocio", monto: 10 }, b: { ts: 1, categoria: "Gasto del negocio", monto: 99, anulado: true } } }] });
+assert.deepEqual([sb.insumos, sb.operativo, sb.ganancia], [60, 40, 245]);
 console.log("✔ libro y ajustes: todas las pruebas pasan");

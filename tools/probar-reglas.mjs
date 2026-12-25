@@ -194,7 +194,7 @@ const asiento = (uid, por, extra) => ({ ts: Date.now(), monto: 270000, uid, por,
 const cierre = asiento("cajero", "Caja", { id: "cierre-t2", tipo: "cierre_boveda", desde: "caja", hacia: "boveda", cajaId: "principal", turnoId: "t2" });
 BASE.finanzas = { libro: { "cierre-t9": { ...cierre, id: "cierre-t9", turnoId: "t9" } } };
 BASE.turnos.t2.movimientos = { m1: { id: "m1", ts: 11, tipo: "salida", categoria: "Gasto del negocio", monto: 5000, nota: "hielo", por: "Caja" } };
-const inicial = asiento("dueno", "Dueño", { id: "inicial-banco", tipo: "saldo_inicial", hacia: "banco" });
+const inicial = asiento("dueno", "Dueño", { id: "inicial-boveda", tipo: "saldo_inicial", hacia: "boveda" });
 const reverso = asiento("dueno", "Dueño", { id: "rev-cierre-t9", tipo: "reverso", corrige: "cierre-t9", desde: "boveda", hacia: "caja", nota: "mal conteo" });
 const L = "finanzas/libro/";
 const ajusteBoveda = asiento("dueno", "Dueño", { id: "a1", tipo: "ajuste", bolsillo: "ganancia", desde: "boveda", nota: "conteo" });
@@ -219,6 +219,13 @@ const cons = asiento("dueno", "Dueño", { id: "k1", tipo: "consignacion", hacia:
 caso("Libro", "dueno", "SÍ anota una consignación", "set", L + "k1", cons, SI);
 caso("Libro", "cajero", "NO anota consignaciones", "set", L + "k1", { ...cons, uid: "cajero", por: "Caja" }, NO);
 caso("Libro", "dueno", "SÍ paga desde el banco", "set", L + "p1", { ...pago, desde: "banco" }, SI);
+const tras = asiento("dueno", "Dueño", { id: "tr1", tipo: "traslado", desde: "boveda", hacia: "banco" });
+BASE.finanzas.libro["inicial-banco"] = { ...tras, id: "inicial-banco", tipo: "saldo_inicial" };
+caso("Traslado", "dueno", "SÍ traslada a banco sin nota", "set", L + "tr1", tras, SI);
+caso("Traslado", "cajero", "NO traslada a banco", "set", L + "tr1", { ...tras, uid: "cajero", por: "Caja" }, NO);
+caso("Traslado", "dueno", "NO lo marca como gasto", "set", L + "tr1", { ...tras, bolsillo: "operativo" }, NO);
+caso("Traslado", "dueno", "SÍ aporta sin nota", "set", L + "ap1", asiento("dueno", "Dueño", { id: "ap1", tipo: "aporte", bolsillo: "ganancia", hacia: "boveda" }), SI);
+caso("Auditoría", "cajero", "SÍ anota la diferencia al abrir", "set", "auditoria/dif1", { ts: Date.now(), uid: "cajero", accion: "diferencia_apertura", nombre: "Caja", motivo: "faltan $1.000" }, SI);
 caso("Libro", "cajero", "NO ajusta la bóveda", "set", L + "a1", { ...ajusteBoveda, uid: "cajero", por: "Caja" }, NO);
 caso("Libro", "cajero", "SÍ guarda el cierre en bóveda", "set", L + "cierre-t2", cierre, SI);
 caso("Libro", "cajero", "NO edita un asiento", "set", L + "cierre-t9/monto", 1, NO);
@@ -227,9 +234,9 @@ caso("Libro", "dueno", "el administrador TAMPOCO borra un asiento", "set", L + "
 caso("Libro", "dueno", "ni borra el libro completo", "set", "finanzas", null, NO);
 caso("Libro", "cajero", "NO firma con el nombre de otro", "set", L + "cierre-t2", { ...cierre, por: "Dueño" }, NO);
 caso("Libro", "cajero", "NO guarda montos negativos", "set", L + "cierre-t2", { ...cierre, monto: -5 }, NO);
-caso("Libro", "cajero", "NO crea saldos iniciales", "set", L + "inicial-banco", { ...inicial, uid: "cajero", por: "Caja" }, NO);
+caso("Libro", "cajero", "NO crea saldos iniciales", "set", L + "inicial-boveda", { ...inicial, uid: "cajero", por: "Caja" }, NO);
 caso("Libro", "mesero", "NO escribe en el libro", "set", L + "cierre-t2", { ...cierre, uid: "mesero", por: "Ana" }, NO);
-caso("Libro", "dueno", "SÍ registra un saldo inicial", "set", L + "inicial-banco", inicial, SI);
+caso("Libro", "dueno", "SÍ registra un saldo inicial", "set", L + "inicial-boveda", inicial, SI);
 caso("Libro", "dueno", "SÍ reversa un asiento", "set", L + "rev-cierre-t9", reverso, SI);
 caso("Libro", "dueno", "NO reversa por otro monto", "set", L + "rev-cierre-t9", { ...reverso, monto: 1 }, NO);
 caso("Movimientos", "cajero", "NO cambia el monto de un movimiento", "set", "turnos/t2/movimientos/m1/monto", 1, NO);
