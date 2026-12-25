@@ -296,7 +296,10 @@ export default function App() {
         getCollectionRange("deudas", "ts", inicioDia.getTime(), finDia.getTime()),
       ]);
       if (cancelado || !estaConectado()) return; // si se cayó el internet a mitad de camino, las listas pueden venir vacías: no se guarda
+      // la plata completa (no solo la de ayer), tal como está al generar la copia
+      const [libro, verificaciones] = await Promise.all([getRecord("finanzas/libro"), getRecord("finanzas/verificaciones")]);
       await saveShared(`respaldos/${dk}`, {
+        finanzas: { libro: libro || {}, verificaciones: verificaciones || {} },
         hecho: true, generadoTs: Date.now(), dia: dk,
         cuentas: cuentasDia, orders: ordersDia, deudas: deudasDia, menu, mesas, config,
       });
