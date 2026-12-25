@@ -6,8 +6,8 @@ import { normalizar, etiquetaDocumento } from "./facturacion/datosFiscales.js";
 
 /* La carga/guardado de datos en vivo ahora vive en ./firebase.js (Firebase Realtime Database) */
 
-export function descargarRespaldo({ menu, orders, cuentas, config, turnos, mesas, deudas }) {
-  const data = { version: 2, exportadoTs: Date.now(), menu, orders, cuentas, config, turnos, mesas, ...(deudas ? { deudas } : {}) };
+export function descargarRespaldo({ menu, orders, cuentas, config, turnos, mesas, deudas, finanzas }) {
+  const data = { version: 2, exportadoTs: Date.now(), menu, orders, cuentas, config, turnos, mesas, ...(deudas ? { deudas } : {}), ...(finanzas ? { finanzas } : {}) };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
