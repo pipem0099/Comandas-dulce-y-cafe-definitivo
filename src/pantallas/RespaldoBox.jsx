@@ -52,18 +52,23 @@ export function RespaldoBox({ menu, orders, cuentas, config, turnos, mesas, deud
     window.location.reload();
   };
 
+  // La plata (libro y transferencias verificadas) viaja en la copia. Es solo para consulta: esos registros no se restauran encima.
+  const descargarConFinanzas = async () => {
+    const [libro, verificaciones] = await Promise.all([getRecord("finanzas/libro"), getRecord("finanzas/verificaciones")]);
+    descargarRespaldo({ menu, orders: ordersParaHistorial, cuentas: cuentasParaHistorial, config, turnos, mesas, deudas, finanzas: { libro: libro || {}, verificaciones: verificaciones || {} } });
+  };
   const descargarPendiente = useRef(false);
   // Una vez que el historial completo termina de cargar, dispara la descarga.
   useEffect(() => {
     if (descargarPendiente.current && historialCompleto) {
       descargarPendiente.current = false;
-      descargarRespaldo({ menu, orders: ordersParaHistorial, cuentas: cuentasParaHistorial, config, turnos, mesas, deudas });
+      descargarConFinanzas();
       persistConfig({ ...config, ultimaCopiaTs: Date.now() }); // para recordarte la próxima copia
     }
   }, [historialCompleto]);
   const onClickDescargar = () => {
     if (historialCompleto) {
-      descargarRespaldo({ menu, orders: ordersParaHistorial, cuentas: cuentasParaHistorial, config, turnos, mesas, deudas });
+      descargarConFinanzas();
       persistConfig({ ...config, ultimaCopiaTs: Date.now() }); // para recordarte la próxima copia
     } else {
       descargarPendiente.current = true;
