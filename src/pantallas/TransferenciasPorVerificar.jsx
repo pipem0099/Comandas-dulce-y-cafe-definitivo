@@ -62,5 +62,5 @@ const s = {
   monto: { display: "block", fontSize: 16, fontVariantNumeric: "tabular-nums" },
   meta: { display: "block", fontSize: 12, color: "var(--btn2-mute)", overflowWrap: "anywhere" },
   boton: { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 16px", borderRadius: 999, border: "1px solid var(--btn2-line)", background: "var(--btn2-bg)", color: "inherit", fontWeight: 600, cursor: "pointer", transition: "background .25s ease, color .25s ease" },
-  confirmar: { background: "var(--chip-on-bg)", color: "var(--chip-on-fg)", borderColor: "transparent" },
+  confirmar: { background: "var(--chip-on-bg)", color: "var(--chip-on-fg)", border: "1px solid transparent" },
 };

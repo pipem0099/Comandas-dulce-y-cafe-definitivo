@@ -11,7 +11,7 @@ import { dateTimeLabel } from "../utilidades.js";
 import { avisar } from "../avisos.jsx";
 import { styles } from "../estilos.js";
 
-const NOMBRES = { saldo_inicial: "Saldo inicial", cierre_boveda: "Cierre de caja", reverso: "Corrección", ajuste: "Ajuste de conteo", gasto: "Gasto", retiro_dueno: "Retiro del dueño", aporte: "Aporte", consignacion: "Consignación datáfono", propinas: "Propinas al equipo" };
+const NOMBRES = { saldo_inicial: "Saldo inicial", cierre_boveda: "Cierre de caja", reverso: "Corrección", ajuste: "Ajuste de conteo", gasto: "Gasto", retiro_dueno: "Retiro del dueño", aporte: "Aporte", traslado: "Traslado a banco", consignacion: "Consignación datáfono", propinas: "Propinas al equipo" };
 
 /* Historial de la caja fuerte. Nada se borra: se deshace con un registro contrario o se ajusta al conteo. */
 export function HistorialBoveda({ libro, usuario, onCerrar, lugar = "boveda", saldoActual }) {
@@ -43,7 +43,10 @@ export function HistorialBoveda({ libro, usuario, onCerrar, lugar = "boveda", sa
 
   return createPortal(
     <Hoja onCerrar={onCerrar} ancho={460} gap={12} label={lugar === "banco" ? "Historial del banco" : "Historial de la caja fuerte"}>
-      <div className="ms-hoja-titulo grande">{money(saldo)}</div>
+      <div>
+        <div style={s.meta}>{lugar === "banco" ? "En el banco" : "En la caja fuerte"}</div>
+        <div className="ms-hoja-titulo grande">{money(saldo)}</div>
+      </div>
       {modo ? (
         <div className="despliega" style={s.form}>
           <b>{modo === "conteo" ? "¿Cuánto contaste?" : modo === "nuevo" ? "Registrar movimiento" : `Deshacer ${money(modo.monto)}`}</b>
@@ -51,10 +54,11 @@ export function HistorialBoveda({ libro, usuario, onCerrar, lugar = "boveda", sa
             <div style={s.chips} role="radiogroup" aria-label="Tipo de movimiento">
               {Object.entries(clases).map(([k, m]) => (
                 <button key={k} type="button" role="radio" aria-checked={clase === k} onClick={() => setClase(k)}
-                  style={{ ...s.chip, ...(clase === k ? { background: "var(--chip-on-bg)", color: "var(--chip-on-fg)", borderColor: "transparent" } : {}) }}>{m.label}</button>
+                  style={{ ...s.chip, ...(clase === k ? { background: "var(--chip-on-bg)", color: "var(--chip-on-fg)", border: "1px solid transparent" } : {}) }}>{m.label}</button>
               ))}
             </div>
           )}
+          {modo === "nuevo" && <div key={clase} className="despliega" style={s.meta}>{EXPLICA[clase]}</div>}
           {(modo === "conteo" || modo === "nuevo") && <CampoMonto value={contado} onChange={setContado} placeholder={modo === "conteo" ? "Efectivo contado" : "Monto"} />}
           <input style={s.nota} value={nota} maxLength={300} onChange={(e) => setNota(e.target.value)} placeholder="Motivo" aria-label="Motivo" />
           <BotonAsync style={{ ...styles.sendBtn, minHeight: 50 }} onClick={guardar}>Registrar</BotonAsync>
@@ -62,7 +66,7 @@ export function HistorialBoveda({ libro, usuario, onCerrar, lugar = "boveda", sa
         </div>
       ) : (
         <div className="despliega">
-          <button type="button" style={{ ...styles.sendBtn, width: "100%", minHeight: 50, marginBottom: 8 }} onClick={() => elegir("nuevo")}><Plus size={17} /> Registrar movimiento</button>
+          {lugar === "banco" && <button type="button" style={{ ...styles.sendBtn, width: "100%", minHeight: 50, marginBottom: 8 }} onClick={() => elegir("nuevo")}><Plus size={17} /> Registrar movimiento</button>}
           <button type="button" style={{ ...styles.cancelEditBtn, width: "100%", minHeight: 44 }} onClick={() => elegir("conteo")}><Scale size={16} /> {lugar === "banco" ? "Ajustar al extracto" : "Ajustar al conteo"}</button>
           {lista.length === 0 && <div style={s.meta}>Sin movimientos todavía.</div>}
           {lista.slice(0, visibles).map((a) => (
@@ -84,6 +88,16 @@ export function HistorialBoveda({ libro, usuario, onCerrar, lugar = "boveda", sa
     document.body
   );
 }
+
+const EXPLICA = {
+  proveedor: "Pagas mercancía o insumos. Sale plata.",
+  gasto: "Un gasto del negocio que no es fijo, como un arreglo. Sale plata.",
+  retiro: "Plata que te llevas para ti. Sale plata y no es un gasto del negocio.",
+  fijo: "Arriendo, servicios, internet. Sale plata.",
+  nomina: "Pago a tus trabajadores. Sale plata.",
+  aporte: "Pones plata en el negocio. Entra plata.",
+  consignacion: "El datáfono te consignó. Entra plata al banco.",
+};
 
 const s = {
   chips: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 },

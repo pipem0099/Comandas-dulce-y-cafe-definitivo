@@ -163,7 +163,7 @@ export function CajaView({ cajaElegida = null, setCajaElegida = () => {}, turnos
       <Transicion clave={tabActual} indice={["mesas", "turno", "pendientes", "historial", "inventario"].indexOf(tabActual)} altura={false} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }} estiloDentro={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
       {tabActual === "turno" && (
         <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-        <TurnoView cajaActual={cajaActual} equipo={equipo} turnos={turnos} turnoAbierto={turnoAbierto} saveTurno={saveTurno} orders={orders} cuentas={cuentas} config={config} persistConfig={persistConfig} usuarioActual={usuarioActual} menu={menu} mesas={mesas} ordersParaHistorial={ordersParaHistorial} cuentasParaHistorial={cuentasParaHistorial} historialCompleto={historialCompleto} cargandoHistorial={cargandoHistorial} cargarHistorialCompleto={cargarHistorialCompleto} />
+        <TurnoView insumos={insumos} cajaActual={cajaActual} equipo={equipo} turnos={turnos} turnoAbierto={turnoAbierto} saveTurno={saveTurno} orders={orders} cuentas={cuentas} config={config} persistConfig={persistConfig} usuarioActual={usuarioActual} menu={menu} mesas={mesas} ordersParaHistorial={ordersParaHistorial} cuentasParaHistorial={cuentasParaHistorial} historialCompleto={historialCompleto} cargandoHistorial={cargandoHistorial} cargarHistorialCompleto={cargarHistorialCompleto} />
         </div>
       )}
 

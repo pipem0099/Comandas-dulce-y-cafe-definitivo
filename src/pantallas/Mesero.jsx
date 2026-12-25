@@ -17,7 +17,7 @@ import { Transicion, HojaAcciones } from "../movimiento.jsx";
 import { STATE_META } from "../constantes.js";
 import { styles } from "../estilos.js";
 import { PlanoSalon } from "../pantallas/Mesas.jsx";
-import { cuentaItemCount, itemsAgregados, NOMBRES_EXTERNOS, faltaEntregar, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
+import { tieneRol, cuentaItemCount, itemsAgregados, NOMBRES_EXTERNOS, faltaEntregar, conProgreso, cuentaCubre, cuentaDeMesa, cuentaOrders, cuentaSubtotal, dayKey, esPorLiberar, itemListos, itemServidos, mesaMatch, mesaNombre, porServir, timeLabel } from "../utilidades.js";
 
 import { Hoja } from "../componentes/Hoja.jsx";
 import { LineaEstados, PASOS, pasoDe } from "./mesero/LineaEstados.jsx";
@@ -129,7 +129,8 @@ export function MeseroView({ volverAMesas = 0, reservas = [], menu, orders, cuen
   const [avisosMesero, setAvisosMesero] = useState(leerAvisosMesero); // de qué mesas avisar
   const [verAvisos, setVerAvisos] = useState(false);
   const alcanceVistoRef = useRef(avisosMesero.alcance);
-  const todasLasMesas = avisosMesero.alcance === "todas";
+  // quien es administrador y no atiende mesas no tiene «mis mesas»: siempre ve todo lo que hay para servir
+  const todasLasMesas = avisosMesero.alcance === "todas" || (tieneRol(usuarioActual, "admin") && !tieneRol(usuarioActual, "mesero"));
   const timerAvisoListo = useRef(null);
   useEffect(() => () => clearTimeout(timerAvisoListo.current), []);
   useEffect(() => {

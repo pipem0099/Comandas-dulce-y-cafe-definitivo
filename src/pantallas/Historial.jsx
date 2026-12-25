@@ -1,3 +1,4 @@
+import { MovimientosDinero } from "./MovimientosDinero.jsx";
 import React, { useState, useEffect } from "react";
 import { Ban, Download, Printer } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -104,6 +105,7 @@ export function HistorialView({ cuentasParaHistorial, ordersParaHistorial, histo
       <div className="ancho" style={styles.menuScroll}>
         {AvisoCargando}
         {PanelCanceladas}
+        <MovimientosDinero />
         <div style={styles.cajaEmptyText}>Todavía no hay cuentas cobradas. Cuando cobres una mesa, va a aparecer aquí organizada por día, con fecha y hora exactas.</div>
       </div>
     );
@@ -120,6 +122,7 @@ export function HistorialView({ cuentasParaHistorial, ordersParaHistorial, histo
       <div className="ancho" style={styles.menuScroll}>
         {AvisoCargando}
         {PanelCanceladas}
+        <MovimientosDinero />
         <div style={styles.rowBetween}>
           <div style={styles.catLabel}>AÑOS</div>
           {esAdmin && <button style={styles.exportLink} onClick={() => exportarExcel(cuentas, orders, config, mesas)}><Download size={13} /> Exportar Excel</button>}

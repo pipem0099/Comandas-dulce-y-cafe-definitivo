@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { Hoja } from "../componentes/Hoja.jsx";
 import { AlertTriangle, Lock, PlayCircle, DoorClosed, RotateCcw, ChevronDown, ChevronUp, ArrowRightLeft, HandHelping, Printer } from "lucide-react";
 import { uid, money } from "../logica.js";
-import { updateRecord } from "../firebase.js";
+import { getRecord, updateRecord, registrarAuditoria } from "../firebase.js";
 import { FormularioMovimiento, ListaMovimientos, RegistrarMovimiento, AYUDA_MOVIMIENTOS } from "./MovimientosCaja.jsx";
 import { InfoTip } from "../componentes/InfoTip.jsx";
 import { FlujoEntrega, TarjetaRelevoPendiente } from "./RelevoCaja.jsx";
@@ -28,7 +28,7 @@ import { agruparPorMes, arqueosDe, dateTimeLabel, duracionLabel, mesaNombre, mov
 
 /* ---------------- Turno / arqueo de caja ---------------- */
 
-export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, config, persistConfig, usuarioActual, menu, mesas, ordersParaHistorial, cuentasParaHistorial, historialCompleto, cargandoHistorial, cargarHistorialCompleto, equipo, cajaActual = null }) {
+export function TurnoView({ insumos, turnos, turnoAbierto, saveTurno, orders, cuentas, config, persistConfig, usuarioActual, menu, mesas, ordersParaHistorial, cuentasParaHistorial, historialCompleto, cargandoHistorial, cargarHistorialCompleto, equipo, cajaActual = null }) {
   const variasCajas = hayVariasCajas(config);
   const documentosFiscales = useDocumentosFiscales(!!turnoAbierto); // Notas Crédito: el efectivo devuelto sale del cajón
   const [base, setBase] = useState("0");
@@ -54,6 +54,14 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
   const baseDiaria = ajustesFinanzas(config).baseDiaria;
   useEffect(() => { if (baseDiaria > 0) setBase((b) => (b === "0" || b === "" ? String(baseDiaria) : b)); }, [baseDiaria]);
 
+  const ultimoId = turnoAbierto ? null : (turnos || []).filter((t) => t.estado === "cerrado" && (!variasCajas || !cajaActual || (t.cajaId || CAJA_BASE) === cajaActual.id)).sort((a, b) => b.cierreTs - a.cierreTs)[0]?.id;
+  useEffect(() => {
+    if (!ultimoId) return undefined;
+    let vivo = true;
+    getRecord(`finanzas/libro/cierre-${ultimoId}`).then((c) => { if (vivo && c && c.dejado >= 0) setBase(String(c.dejado)); });
+    return () => { vivo = false; };
+  }, [ultimoId]);
+
   const mesasAbiertas = cuentas.filter((c) => c.estado === "abierta");
   const esAdmin = tieneRol(usuarioActual, "admin");
 
@@ -67,6 +75,14 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
       tramos: { [tramoId]: { id: tramoId, uid: usuarioActual.uid, nombre: usuarioActual.nombre, inicioTs: ahora, base: baseNum, estado: "activo" } },
     };
     if ((await saveTurno(turno)) === false) { avisar({ texto: "No se pudo abrir la caja", detalle: "Revisa la conexión e inténtalo de nuevo.", tipo: "error" }); return; }
+    // Si lo contado no es lo que se dejó en el último cierre, queda anotado; el turno abre igual.
+    const previo = (turnos || []).filter((t) => t.estado === "cerrado" && (!variasCajas || !cajaActual || (t.cajaId || CAJA_BASE) === cajaActual.id)).sort((a, b) => b.cierreTs - a.cierreTs)[0];
+    if (previo) {
+      getRecord(`finanzas/libro/cierre-${previo.id}`).then((c) => {
+        const esperado = c && c.dejado >= 0 ? c.dejado : previo.contado || 0, dif = baseNum - esperado;
+        if (dif) registrarAuditoria({ accion: "diferencia_apertura", uid: usuarioActual.uid, nombre: usuarioActual.nombre, motivo: `Se esperaban ${money(esperado)}, se contaron ${money(baseNum)} (${dif > 0 ? "sobran" : "faltan"} ${money(Math.abs(dif))})` });
+      });
+    }
     setBase("0");
     avisar({ texto: "Caja abierta", detalle: `apertura ${money(turno.baseEfectivo || 0)}` });
   };
@@ -155,7 +171,8 @@ export function TurnoView({ turnos, turnoAbierto, saveTurno, orders, cuentas, co
   return (
     <div className="ancho" style={styles.menuScroll}>
       <CajaFuerte config={config} persistConfig={persistConfig} usuario={usuarioActual} esAdmin={esAdmin}
-        ultimoCierre={turnoAbierto ? null : todosCerrados.find((tr) => !variasCajas || !cajaActual || idCajaDe(tr) === cajaActual.id)} />
+        datos={{ menu, insumos, orders, cuentasParaHistorial, ordersParaHistorial, historialCompleto, cargarHistorialCompleto }}
+        cuentas={cuentas} turnos={turnos} turnoAbierto={turnoAbierto} ultimoCierre={turnoAbierto ? null : todosCerrados.find((tr) => !variasCajas || !cajaActual || idCajaDe(tr) === cajaActual.id)} />
       <TransferenciasPorVerificar usuario={usuarioActual} mesas={mesas}
         transferencias={transferenciasDelTurno(cuentas, turnoAbierto || todosCerrados.find((tr) => !variasCajas || !cajaActual || idCajaDe(tr) === cajaActual.id))} />
       {!turnoAbierto ? (

@@ -152,7 +152,7 @@ export function RespaldosAutomaticosBox(propsSeccion) {
   };
 
   const descargarDia = (r) => {
-    const data = { version: 2, exportadoTs: Date.now(), automatica: true, dia: r.dia, menu: r.menu || [], orders: r.orders || [], cuentas: r.cuentas || [], config: r.config || {}, turnos: [], mesas: r.mesas || [] };
+    const data = { version: 2, exportadoTs: Date.now(), automatica: true, dia: r.dia, menu: r.menu || [], orders: r.orders || [], cuentas: r.cuentas || [], config: r.config || {}, turnos: [], mesas: r.mesas || [], ...(r.finanzas ? { finanzas: r.finanzas } : {}) };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

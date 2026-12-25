@@ -11,7 +11,7 @@ import { tieneRol } from "../utilidades.js";
 const ACCION = {
   cancelar_cuenta: "Canceló una cuenta", cancelar_pedido: "Canceló un pedido", mover_productos: "Movió productos de mesa", quitar_producto: "Quitó un producto de un pedido", cambiar_producto: "Cambió un producto de un pedido", descuento: "Aplicó un descuento", quitar_descuento: "Quitó un descuento",
   deshacer_cancelacion: "Deshizo una cancelación", anular_pago: "Deshizo un pago", dejar_pendiente: "Dejó una cuenta pendiente", cobrar_pendiente: "Cobró una cuenta pendiente",
-  condonar_deuda: "Perdonó una deuda", emitir_factura: "Emitió una factura", anular_factura: "Anuló una factura", guardar_credenciales_fiscales: "Guardó credenciales fiscales",
+  diferencia_apertura: "Diferencia al abrir caja", condonar_deuda: "Perdonó una deuda", emitir_factura: "Emitió una factura", anular_factura: "Anuló una factura", guardar_credenciales_fiscales: "Guardó credenciales fiscales",
   guardar_mapeo_fiscal: "Guardó el mapeo fiscal", prueba_emision_fiscal: "Hizo una prueba de emisión", borrar_registros: "Borró registros",
 };
 export const textoBitacora = (b) => {

@@ -186,7 +186,7 @@ export function MenuEditor({ foco, menu, persistMenu, config, persistConfig, act
 
         {puedeOrdenar && (
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
-            <button type="button" style={{ ...styles.modoChoiceBtn, width: "auto", margin: 0, padding: "0 14px", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 8, ...(modoOrden ? { borderColor: "var(--accent)" } : null) }} aria-pressed={modoOrden} onClick={() => setOrdenando((v) => !v)}>
+            <button type="button" style={{ ...styles.modoChoiceBtn, width: "auto", margin: 0, padding: "0 14px", minHeight: 44, display: "inline-flex", alignItems: "center", gap: 8, ...(modoOrden ? { border: "1.5px solid var(--accent)" } : null) }} aria-pressed={modoOrden} onClick={() => setOrdenando((v) => !v)}>
               {modoOrden ? <Check size={15} /> : <ArrowUpDown size={15} />} {modoOrden ? "Listo" : "Ordenar productos"}
             </button>
             {modoOrden && <button type="button" style={{ ...styles.modoChoiceBtn, width: "auto", margin: 0, padding: "0 14px", minHeight: 44 }} onClick={ordenarAZ}>Ordenar de A a Z</button>}
